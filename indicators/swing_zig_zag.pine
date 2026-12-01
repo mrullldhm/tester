@@ -1,5 +1,5 @@
 //@version=6
-indicator("Swing Point Zig Zag", overlay = true, max_polylines_count = 100)
+indicator("Swing Point Zig Zag", overlay = true, max_polylines_count = 100, dynamic_requests = true)
 
 // One source for the swing engine and candle overlay on minute-based charts.
 type MinuteBounds
@@ -64,16 +64,33 @@ chartFeed(string symbol, int seconds, bool requestMinute = false) =>
                  MinuteBounds.new(array.from(time("1")), array.from(time_close("1"))),
                  MinuteBounds.new(array.from(time(timeframe.main_period)), array.from(time_close(timeframe.main_period)))))
 
+// All CL layers on a 1-minute chart use CME buckets.
+clMinuteFeed(string symbol, simple int requestedBars) =>
+    [starts, ends, opens, highs, lows, closes] = request.security_lower_tf(symbol, "1",
+         [time, time_close, open, high, low, close], calc_bars_count = requestedBars)
+    MinuteFeed.new(starts, ends, opens, highs, lows, closes, na)
+
 int chartSeconds = timeframe.isticks ? 0 : timeframe.in_seconds()
+bool useClSession = syminfo.type == "futures" and syminfo.root == "CL"
+bool clMinuteChart = useClSession and timeframe.main_period == "1"
+
+int clMinuteHistory = input.int(500, "CL 1-minute history", minval = 0, maxval = 100000, step = 100, group = "Performance",
+     tooltip = "Recent bars used at load on CL 1-minute charts. Older drawings and higher-timeframe swings can require more history. Set to 0 to use all available history.")
+bool limitClMinuteHistory = clMinuteChart and clMinuteHistory > 0
+// Fix the start at load and leave at least one historical bar to initialize data requests.
+var int firstCalculationBar = limitClMinuteHistory ? math.max(0, last_bar_index - math.max(2, clMinuteHistory) + 1) : 0
+bool inCalculationHistory = bar_index >= firstCalculationBar
+// Include the previous hour for monthly bootstrap, plus room for feed gaps.
+simple int minuteRequestBars = limitClMinuteHistory ? math.min(100000, clMinuteHistory + 120) : 100000
+
 MinuteFeed chartMinutes = na
-if chartSeconds > 0
+if chartSeconds > 0 and not clMinuteChart
     chartMinutes := chartFeed(syminfo.tickerid, chartSeconds)
 // A confirmed chart close or a newer intrabar establishes feed progress.
 // Wall time can be ahead of a delayed or replayed feed.
 int chartConfirmedThrough = barstate.isconfirmed ? time_close : time
 feedConfirmedThrough(MinuteFeed source) =>
     source.starts.size() > 0 ? math.max(chartConfirmedThrough, nz(source.starts.last(), chartConfirmedThrough)) : chartConfirmedThrough
-bool useClSession = syminfo.type == "futures" and syminfo.root == "CL"
 if barstate.isfirst and not chart.is_standard
     runtime.error("Use a standard price chart for swing detection.")
 if barstate.isfirst and useClSession and syminfo.session == "us_regular"
@@ -427,8 +444,9 @@ type MonthlyHour
     int highAt
     int lowAt
 
-monthlyHour() =>
-    [minuteStarts, minuteHighs, minuteLows] = request.security_lower_tf(syminfo.tickerid, "1", [time, high, low], calc_bars_count = 100000)
+monthlyHour(simple int requestedMinuteBars = 100000) =>
+    [minuteStarts, minuteHighs, minuteLows] = request.security_lower_tf(syminfo.tickerid, "1",
+         [time, high, low], calc_bars_count = requestedMinuteBars)
     int highIndex = minuteHighs.indexof(high)
     int lowIndex = minuteLows.indexof(low)
     int highAt = highIndex >= 0 ? minuteStarts.get(highIndex) : time
@@ -439,12 +457,14 @@ monthlyHour() =>
         lowAt := time
     MonthlyHour.new(time, time_close, open, high, low, close, highAt, lowAt)
 
-monthlyHours(string symbol, int seconds) =>
+monthlyHours(string symbol, int seconds, simple int requestedMinuteBars) =>
     if seconds > 3600
-        request.security_lower_tf(symbol, "60", monthlyHour(), calc_bars_count = 100000)
+        array<MonthlyHour> hours = request.security_lower_tf(symbol, "60", monthlyHour(),
+             ignore_invalid_timeframe = true, calc_bars_count = 100000)
+        na(hours) ? array.new<MonthlyHour>() : hours
     else
-        MonthlyHour prior = request.security(symbol, "60", monthlyHour()[1], lookahead = barmerge.lookahead_on)
-        MonthlyHour current = request.security(symbol, "60", monthlyHour(), lookahead = barmerge.lookahead_off)
+        MonthlyHour prior = request.security(symbol, "60", monthlyHour(requestedMinuteBars)[1], lookahead = barmerge.lookahead_on)
+        MonthlyHour current = request.security(symbol, "60", monthlyHour(requestedMinuteBars), lookahead = barmerge.lookahead_off)
         array.from(prior, current)
 
 type SwingLayer
@@ -514,25 +534,29 @@ if useClSession and chartSeconds > 0 and chartSeconds < 60
 
 var int monthlyMinuteStart = na
 var int lastMonthlyHour = na
-SwingLayer monthlyLayer = na
-if useClSession
+var SwingLayer monthlyLayer = na
+var bool needsClTradingDay = false
+if barstate.isfirst and useClSession
     for layer in swingLayers
+        needsClTradingDay := needsClTradingDay or layer.slot < 4
         if layer.slot == 0
             monthlyLayer := layer
 
-if swingLayers.size() > 0
-    MinuteFeed source = chartSeconds < 60 ? confirmedMinuteFeed(swingTicker) : useClSession ? chartFeed(swingTicker, chartSeconds, true) : chartMinutes
+if swingLayers.size() > 0 and inCalculationHistory
+    MinuteFeed source = switch
+        clMinuteChart => clMinuteFeed(swingTicker, minuteRequestBars)
+        chartSeconds < 60 => confirmedMinuteFeed(swingTicker)
+        useClSession => chartFeed(swingTicker, chartSeconds, true)
+        => chartMinutes
     int confirmedThrough = chartSeconds < 60 ? chartConfirmedThrough : feedConfirmedThrough(source)
     if not na(monthlyLayer) and na(monthlyMinuteStart)
         for stamp in source.starts
             if not na(stamp) and stamp <= confirmedThrough
-                int localMinute = hour(stamp, CHICAGO) * 60 + minute(stamp, CHICAGO)
-                int tradeDay = clTradingDay(stamp, localMinute)
-                if stamp == clBucketOpen(0, stamp, tradeDay, 0)
+                if hour(stamp, CHICAGO) == 17 and minute(stamp, CHICAGO) == 0 and stamp == clBucketOpen(0, stamp, clTradingDay(stamp, 1020), 0)
                     monthlyMinuteStart := stamp
                     break
 
-        array<MonthlyHour> hourly = monthlyHours(swingTicker, chartSeconds)
+        array<MonthlyHour> hourly = monthlyHours(swingTicker, chartSeconds, minuteRequestBars)
         int seenThrough = chartConfirmedThrough
         if chartSeconds > 3600 and hourly.size() > 0
             MonthlyHour latestHour = hourly.last()
@@ -561,14 +585,17 @@ if swingLayers.size() > 0
             float tradedHigh = source.highs.get(idx)
             float tradedLow = source.lows.get(idx)
             float displayOffset = 0.0
-            if useClSession and chartSeconds >= 60
+            if clMinuteChart
+                if startsAt == time
+                    displayOffset := nz(close - source.closes.get(idx))
+            else if useClSession and chartSeconds >= 60
                 int chartIndex = chartMinutes.starts.binary_search(startsAt)
                 if chartIndex >= 0
                     displayOffset := nz(chartMinutes.closes.get(chartIndex) - source.closes.get(idx))
             else if useClSession
                 displayOffset := chartDisplayOffset
-            int chicagoMinute = useClSession ? hour(startsAt, CHICAGO) * 60 + minute(startsAt, CHICAGO) : 0
-            int tradingDay = useClSession ? clTradingDay(startsAt, chicagoMinute) : 0
+            int chicagoMinute = needsClTradingDay ? hour(startsAt, CHICAGO) * 60 + minute(startsAt, CHICAGO) : 0
+            int tradingDay = needsClTradingDay ? clTradingDay(startsAt, chicagoMinute) : 0
             int sessionMinute = (chicagoMinute + 420) % 1440
             for layer in swingLayers
                 if useClSession and layer.slot == 0 and (na(monthlyMinuteStart) or startsAt < monthlyMinuteStart)
@@ -576,7 +603,11 @@ if swingLayers.size() > 0
                 if useClSession and layer.slot < 9
                     [key, lastMinute] = clBucket(layer.slot, startsAt, tradingDay, sessionMinute)
                     if layer.acceptSwingMinute(key, startsAt, layer.sawFirstMinute ? startsAt : clBucketOpen(layer.slot, startsAt, tradingDay, sessionMinute))
-                        layer.engine.ingestSwingMinute(key, lastMinute, startsAt, displayOffset, chartBarTime, tradedHigh, tradedLow)
+                        if clMinuteChart and layer.slot == 8 and lastMinute
+                            layer.engine.invalidateTouch(tradedHigh, tradedLow)
+                            layer.engine.closeCandle(startsAt, tradedHigh, tradedLow, UNKNOWN, chartBarTime, chartBarTime, displayOffset, displayOffset)
+                        else
+                            layer.engine.ingestSwingMinute(key, lastMinute, startsAt, displayOffset, chartBarTime, tradedHigh, tradedLow)
                 else
                     MinuteBounds bounds = source.bounds.get(layer.slot)
                     int key = bounds.starts.get(idx)
@@ -586,8 +617,9 @@ if swingLayers.size() > 0
 
     // Pine rolls back open chart bars between ticks. Replaying their available
     // minutes lets the drawing update without waiting for the chart bar to close.
-    for layer in swingLayers
-        layer.engine.draw(layer.stroke, layer.style, layer.width)
+    if barstate.islastconfirmedhistory or barstate.islast
+        for layer in swingLayers
+            layer.engine.draw(layer.stroke, layer.style, layer.width)
 
 if swingChartVisible and chartSeconds > 0 and chartSeconds < 60 and barstate.isconfirmed
     secondChartSwing.invalidateTouch(swingChartHigh, swingChartLow)
