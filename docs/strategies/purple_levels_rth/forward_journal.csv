@@ -1,1 +1,2 @@
 signal_ct,side,limit,stop,target,backtest_filled,paper_order_placed,paper_filled,paper_fill_price,paper_exit_price,paper_exit_reason,paper_net,backtest_net_strict,difference_note
+2026-11-23T09:45:00-06:00,short,80.61,80.89,80.33,false,,,,,,,,CLF7 high reached 80.59 before the 10:05 CT expiry. Strict fill required 80.62. Paper order record unavailable.
