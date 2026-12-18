@@ -23,7 +23,12 @@
 ```bash
 .venv/bin/python -m cltester.cli update            # Databento: prints the quoted cost, asks before download
 .venv/bin/python -m cltester.cli update --source massive
+.venv/bin/python -m cltester.cli update --contract CLF7 --start 2026-12-08 --end 2026-12-17   # one outright
 ```
+
+`--contract` downloads a single CL outright from Databento to `data/contracts/<symbol>.parquet` (merged with any
+earlier download, same checks, never written into `cl1/`). Use it to match journal fills to the contract actually
+traded when the continuous series has already rolled.
 
 Databento costs money: show the owner the quote and get a yes before `--yes`. Only one update runs at a time
 (`data/.update.lock`), and files are written to a temp name then renamed, so a crash never leaves half a file.

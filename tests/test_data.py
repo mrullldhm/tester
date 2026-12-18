@@ -53,3 +53,11 @@ def test_second_update_is_refused_while_one_runs():
         fcntl.flock(lock, fcntl.LOCK_EX)
         with pytest.raises(SystemExit, match="another update"):
             update.run("massive")
+
+
+def test_contract_download_refuses_non_cl():
+    from cltester.update import contract
+
+    for bad in ("MCLF7", "CL.v.0", "NGF7"):
+        with pytest.raises(ValueError, match="only CL"):
+            contract(bad, "2026-12-15", None, yes=False)

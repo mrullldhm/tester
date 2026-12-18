@@ -2,6 +2,7 @@
 
     python -m cltester.cli info                              data range and research periods
     python -m cltester.cli update [--source massive] [--yes] add new bars (Databento asks before paying)
+    python -m cltester.cli update --contract CLF7 --start 2026-12-15 [--end ...]  one outright to data/contracts/
     python -m cltester.cli test <name> [--period dev] [--set key=value ...]
 
 `test` runs the backtest and the Topstep Combine simulator, prints both, saves the trades and appends one
@@ -65,9 +66,14 @@ def cmd_info(_: argparse.Namespace) -> None:
 
 
 def cmd_update(a: argparse.Namespace) -> None:
-    from .update import run
+    from .update import contract, run
 
-    run(a.source, a.end, a.yes)
+    if a.contract:
+        if not a.start or a.source != "databento":
+            raise SystemExit("--contract needs --start and the databento source")
+        contract(a.contract, a.start, a.end, a.yes)
+    else:
+        run(a.source, a.end, a.yes)
 
 
 def cmd_test(a: argparse.Namespace) -> None:
@@ -125,6 +131,8 @@ def main() -> None:
     u = sub.add_parser("update")
     u.add_argument("--source", choices=["databento", "massive"], default="databento")
     u.add_argument("--end", help="UTC date or time, exclusive")
+    u.add_argument("--contract", help="one CL outright, e.g. CLF7, saved to data/contracts/")
+    u.add_argument("--start", help="UTC date or time, with --contract")
     u.add_argument("--yes", action="store_true", help="skip the Databento cost prompt (owner approved the quote)")
     u.set_defaults(fn=cmd_update)
     t = sub.add_parser("test")

@@ -1,0 +1,21 @@
+trade_id,raw_symbol,entry_ts_ct,side,entry_type,contracts,entry,stop,target,order_expiry,status,exit_ts_ct,exit_price,exit_reason,net_usd,setup,levels,decision_logged_at,screenshot,notes
+20261216-1,CLF7,2026-12-16 08:41,long,limit,1,78.15,,,,filled,2026-12-16 08:46,78.05,,-104.02,fomo (no rule),,,,topstepx 3437438544; exit 78.05 = 1m swing low (owner: fomo)
+20261216-2,CLF7,2026-12-16 08:46,short,limit,1,78.05,78.17,77.79,,filled,2026-12-16 08:55,77.79,target,255.98,rule: stop 1m swing; target prev higher-TF candle high/low,target=15m swing low@77.80@15m minus 1 tick,,,topstepx 3437614562; stop derived by Claude = 1m swing high at entry (swing_state); 12 ticks risk; owner: limit fill; target 1 tick beyond level on purpose
+20261216-3,CLF7,2026-12-16 09:09,long,limit,1,77.85,,,,filled,2026-12-16 09:10,77.86,,5.98,fomo (no rule),,,,topstepx 3437856038
+20261216-4,CLF7,2026-12-16 10:18,short,limit,1,77.77,,,,filled,2026-12-16 10:21,77.85,,-84.02,fomo (no rule),,,,topstepx 3438635205
+20261216-5,CLF7,2026-12-16 10:24,long,limit,1,77.87,,,,filled,2026-12-16 10:25,77.88,,5.98,fomo (no rule),,,,topstepx 3438665474
+20261216-6,CLF7,2026-12-16 10:26,short,limit,1,77.82,,,,filled,2026-12-16 10:27,77.90,,-84.02,fomo (no rule),,,,topstepx 3438682459
+20261216-7,CLF7,2026-12-16 10:31,long,limit,1,77.95,,,,filled,2026-12-16 10:38,77.96,,5.98,fomo (no rule),,,,topstepx 3438747865
+20261216-8,CLF7,2026-12-16 10:40,short,limit,1,77.88,,,,filled,2026-12-16 10:44,77.97,,-94.02,fomo (no rule),,,,topstepx 3438800378
+20261216-9,CLF7,2026-12-16 10:44,long,limit,1,77.96,77.81,78.47,,filled,2026-12-16 11:45,78.47,target,505.98,rule: stop 1m swing; target prev higher-TF candle high/low; one setup scaled in 1->3 lots,target=Dec14 daily high@78.47@1d,,,topstepx 3439089731; setup A first entry; all 3 exit together; stop derived by Claude = 1m swing low at entry (swing_state)
+20261216-10,CLF7,2026-12-16 10:58,long,limit,1,78.04,77.93,78.47,,filled,2026-12-16 11:45,78.47,target,425.98,rule: stop 1m swing; target prev higher-TF candle high/low; one setup scaled in 1->3 lots,target=Dec14 daily high@78.47@1d,,,topstepx 3439089732; setup A add-on 2; stop derived by Claude = 1m swing low at entry (swing_state)
+20261216-11,CLF7,2026-12-16 11:08,long,limit,1,78.11,78.01,78.47,,filled,2026-12-16 11:45,78.47,target,355.98,rule: stop 1m swing; target prev higher-TF candle high/low; one setup scaled in 1->3 lots,target=Dec14 daily high@78.47@1d,,,topstepx 3439089733; setup A add-on 3; stop derived by Claude = 1m swing low at entry (swing_state)
+20261217-1,CLG7,2026-12-17 08:23,short,limit,1,80.47,,,,filled,2026-12-17 08:29,80.46,,5.98,,,,,topstepx 3442451682
+20261217-2,CLG7,2026-12-17 08:30,short,limit,1,80.42,,,,filled,2026-12-17 08:33,80.56,,-144.02,,,,,topstepx 3442546437
+20261217-3,CLG7,2026-12-17 08:35,long,limit,1,80.45,,,,filled,2026-12-17 08:38,80.60,,145.98,,,,,topstepx 3442612797
+20261217-4,CLG7,2026-12-17 08:49,short,limit,1,80.52,,,,filled,2026-12-17 08:56,80.48,,35.98,,,,,topstepx 3442905810; same exit as -5
+20261217-5,CLG7,2026-12-17 08:53,short,limit,1,80.45,,,,filled,2026-12-17 08:56,80.48,,-34.02,,,,,topstepx 3442905811; same exit as -4
+20261217-6,CLG7,2026-12-17 08:58,short,limit,3,80.37,,,,filled,2026-12-17 09:01,80.50,,-402.06,,,,,topstepx 3442969326; 3 lots at once
+20261217-7,CLG7,2026-12-17 09:12,short,limit,1,80.38,,,,filled,2026-12-17 09:12,80.44,,-64.02,,,,,topstepx 3443148237
+20261217-8,CLG7,2026-12-17 09:12,long,limit,1,80.44,,,,filled,2026-12-17 09:16,80.45,,5.98,,,,,topstepx 3443194234
+20261217-9,CLG7,2026-12-17 09:19,short,limit,1,80.38,,,,filled,2026-12-17 09:23,80.18,,195.98,,,,,topstepx 3443272802

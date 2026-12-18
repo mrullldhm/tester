@@ -3,6 +3,8 @@
     .venv/bin/python -m cltester.cli update                    # Databento: shows the quoted cost, asks first
     .venv/bin/python -m cltester.cli update --yes              # Databento, owner already approved the quote
     .venv/bin/python -m cltester.cli update --source massive   # Massive REST (subscription, no per-request cost)
+    .venv/bin/python -m cltester.cli update --contract CLF7 --start 2026-12-15 --end 2026-12-17
+        # one outright, e.g. to match journal fills after a roll; saved to data/contracts/, never into cl1/
 
 Databento CL.v.0 = contract with the highest previous-UTC-day volume, switching at 00:00 UTC. Massive has no
 continuous symbol, so the same rule is rebuilt from its outrights. Databento is the primary vendor: a Databento
@@ -65,7 +67,7 @@ def check_bars(df: pd.DataFrame) -> pd.DataFrame:
 
 
 # --- Databento -----------------------------------------------------------------------------------------
-def from_databento(start: pd.Timestamp, end: pd.Timestamp | None, yes: bool) -> pd.DataFrame:
+def from_databento(start: pd.Timestamp, end: pd.Timestamp | None, yes: bool, symbol: str = FRONT) -> pd.DataFrame:
     import databento as db
 
     client = db.Historical(key("DATABENTO_API_KEY"))
@@ -74,10 +76,13 @@ def from_databento(start: pd.Timestamp, end: pd.Timestamp | None, yes: bool) -> 
     if end <= start:
         print(f"[databento] nothing new: data available to {avail}")
         return pd.DataFrame(columns=COLUMNS)
-    req = {"dataset": DATASET, "symbols": [FRONT], "stype_in": "continuous", "schema": "ohlcv-1m",
+    if symbol != FRONT:
+        assert_cl(symbol)
+    req = {"dataset": DATASET, "symbols": [symbol], "stype_in": "continuous" if symbol == FRONT else "raw_symbol",
+           "schema": "ohlcv-1m",
            "start": start, "end": end}
     cost = client.metadata.get_cost(**req)  # type: ignore[arg-type]  # databento stubs reject a kwargs dict
-    print(f"[databento] {FRONT} ohlcv-1m {start} -> {end}: quoted cost ${cost:.4f}")
+    print(f"[databento] {symbol} ohlcv-1m {start} -> {end}: quoted cost ${cost:.4f}")
     if not yes and input("Download? [y/N] ").strip().lower() != "y":
         raise SystemExit("cancelled")
     bars = client.timeseries.get_range(**req).to_df().reset_index()  # type: ignore[arg-type]
@@ -178,6 +183,26 @@ def store(new: pd.DataFrame, replace_from: pd.Timestamp, source: str) -> None:
     tmp.write_text(json.dumps(man, indent=2))
     os.replace(tmp, MANIFEST)
     print(f"[update] stored {len(new):,} bars {new['ts'].min()} -> {new['ts'].max()}")
+
+
+def contract(symbol: str, start: str, end: str | None, yes: bool) -> None:
+    """One outright (Databento) into data/contracts/<symbol>.parquet, merged with what is already there."""
+    assert_cl(symbol)
+    new = from_databento(pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC") if end else None, yes, symbol)
+    if new.empty:
+        print("[contract] no bars")
+        return
+    path = DATA_DIR.parent / "contracts" / f"{symbol}.parquet"
+    path.parent.mkdir(exist_ok=True)
+    old = pd.read_parquet(path) if path.exists() else pd.DataFrame(columns=COLUMNS)
+    out = pd.concat([old[~old["ts"].isin(new["ts"])], new], ignore_index=True).sort_values("ts")
+    out = check_bars(out.reset_index(drop=True))
+    if (out["raw_symbol"] != symbol).any():
+        raise ValueError(f"{symbol}: response holds other contracts")
+    tmp = path.with_suffix(".parquet.tmp")
+    out[COLUMNS].to_parquet(tmp, index=False)
+    os.replace(tmp, path)
+    print(f"[contract] {path.name}: {len(new):,} bars {new['ts'].min()} -> {new['ts'].max()}, {len(out):,} total")
 
 
 def run(source: str = "databento", end: str | None = None, yes: bool = False) -> None:
