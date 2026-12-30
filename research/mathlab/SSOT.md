@@ -9,9 +9,9 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 |---|---|
 | Updated | 2026-12-30 |
 | Strategy found | **No** |
-| Trials used | 9 (C01: 6, C02: 3; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
-| Now | C01 and C02 closed: 6 DEAD, 3 WEAK. Do not retune, flip or bundle any of them |
-| **Next action** | Design C03 around the target in "The two walls" (section 6): about 30-60 trades a year, 30 minutes to 2 hours, at least 7-9 gross ticks per trade. That points to **scheduled events and rare states**, not daily clock-time signals. First read the full oil papers (section 9) and collect event calendars (OPEC meetings, API report on Tuesday, FOMC, CPI); then Claude and Codex each draft, the other attacks |
+| Trials used | 14 (C01: 6, C02: 3, C03: 5; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
+| Now | C01-C03 closed: 10 DEAD, 4 WEAK. Do not retune, flip or bundle any of them. No more single-rule cohorts |
+| **Next action** | C04: one walk-forward ridge forecast, one trial. Write `hypotheses/C04.md` with everything listed under "C04 plan" (section 6); Codex reviews, both code it, then freeze. If it fails, price/volume-only research on 1-minute bars ends and the owner decides about new data |
 
 Steps for every cohort: spec, other agent's review, both codes written separately, `freeze`, `match`, `run discovery`,
 other agent recomputes profit and writes a post-mortem, update this file, owner commits.
@@ -171,6 +171,33 @@ C02, same period and rules (`results/C02/discovery.csv`). Both codes gave the sa
 - Following a move was gross positive in H01, H06, H08, H09, H10 but negative in H03, H04, H07. A pattern at best, picked
   after the fact.
 
+C03, same period and rules (`results/C03/discovery.csv`). Both codes gave the same 2,006 trades; Codex recomputed profit: same.
+
+| Model | Trades | Owner-rule net per trade | Stressed net per trade | Years positive | p | Verdict |
+|---|---|---|---|---|---|---|
+| H12 short into settlement on index-roll days | 451 | -$10 | -$30 | 3/7 | 0.93 | DEAD |
+| H13 follow an unscheduled 5-minute jump | 296 | +$36 | +$16 | 3/7 | 0.29 | WEAK: loses $4,366 without its 5 best days |
+| H14 noon flow disagreement | 378 | -$9 | -$29 | 0/7 | 0.96 | DEAD |
+| H15 unwind before the EIA report | 384 | -$3 | -$23 | 1/7 | 0.90 | DEAD |
+| H16 opening impact asymmetry | 396 | -$14 | -$36 | 2/7 | 0.93 | DEAD |
+
+- All 4 WEAK models follow a big move, and all 4 lose money without their 5 best days. If every model had a coin-flip
+  chance of a positive net, at least 4 of 14 would be positive 97% of the time (Codex; assumes independent models). So the
+  WEAK list is no evidence of an edge.
+
+### C04 plan (agreed 2026-12-30, amended by Codex)
+
+One ridge regression of the next 60-minute move, in units of past volatility, on about 10 features fixed in advance. Each
+year is predicted by a fit on earlier years only. The spec must fix, before any score:
+
+- features, sampling times, training start, yearly refit, penalty, scaling and missing-value rules (training data only);
+- labels lined up with the real entry and exit bars, and no training label crossing into the test year;
+- trade only when the forecast, back in dollars, exceeds $48.08 (twice the stressed cost); one position, 1 CL, same stop, cap,
+  roll and session rules as before;
+- the years that are scored (the first years only train), with gates adjusted to them;
+- any change after the score is a new trial. Feature choice was informed by C01-C03, so a pass is still exploratory and must
+  go through confirm.
+
 ### Dead ends inherited from the rest of the repo (do not repeat)
 
 | Idea | Outcome | Where |
@@ -199,6 +226,11 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Flip H11, since fading lost? | no | no | arithmetic: at most +$10 per trade, sign chosen after seeing it | not run |
 | 2026-12-30 | Bundle the weak continuation models and spend a confirm look? | maybe, once | no | power: needs true Sharpe 1.74 for 80% power at C03's level; parts have -0.3 to 0.3 | rule stays; bundle is an idea for forward data only |
 | 2026-12-30 | Next step: passive entries on H10? | no | yes | arithmetic: with zero cost H10's Sharpe is about 0.46; 1.3 is needed | not worth it; see "The two walls" |
+| 2026-12-30 | Payroll/CPI follow-through and Friday short covering in C03? | drop own draft | drop own draft | move sizes: 13.6 ticks needed; Friday move too small | both refused |
+| 2026-12-30 | Does the H12 spec use a later bar? | code did not | spec text did | the lists differed by exactly that one trade | text fixed before the freeze |
+| 2026-12-30 | More single-rule cohorts? | no, one ridge model | no, one ridge with fixes | record: 0 of 14 | C04 plan above |
+| 2026-12-30 | Where does a C04 passer go next? | confirm 2018-21 | straight to forward data | existing rule stands until the owner changes it | confirm, then owner |
+| 2026-12-30 | Buy order-book data now? | after C04 | after C04 | - | not yet; owner decides |
 
 ## 8. Idea queue (not yet tested)
 
@@ -206,7 +238,8 @@ Pick the next cohort from here. Add ideas any time; adding costs nothing, testin
 
 | Idea | Mechanism | Needs |
 |---|---|---|
-| Event calendar models: OPEC, API (Tuesday 15:30 CT, after the flatten: next morning only), FOMC, CPI | large scheduled news, rare trades | calendars with real times |
+| OPEC meetings, FOMC | large scheduled news | too few events for the 120-trade gate (FOMC 8 a year); payroll and CPI were refused, see section 7 |
+| Order-book data (CL market-by-order, Databento) | queue and aggressive flow are invisible in 1-minute bars | paid, owner decision; only after C04 |
 | Continuation bundle (H01, H06, H08, H09, H10, equal weight) | moves continue in US hours | forward data only; its parts were picked on discovery |
 | H02 low-volume reversal, H05 VWAP dislocation | withdrawn from C01: too few trades | a version that trades at least 120 times in discovery, justified without looking at profit |
 | Aggressive-flow proxy: volume-weighted sum of signed 1-minute returns, noon | concentrated flow persists | nothing |
@@ -222,13 +255,15 @@ pattern ideas renamed as math.
 
 | Source | Claim used | Read |
 |---|---|---|
-| [Baltussen, Da, Lammers, Martens 2021, JFE](https://www3.nd.edu/~zda/intramom.pdf) | return until the last half hour predicts the last half hour, 60+ futures 1974-2020; linked to gamma hedging | abstract and search summary |
+| [Baltussen, Da, Lammers, Martens 2021, JFE](https://www3.nd.edu/~zda/intramom.pdf) | return until the last half hour predicts the last half hour, 60+ futures 1974-2020, CL included (13:00-13:30 CT); linked to gamma hedging. **The authors do not count transaction costs** | full text, searched for costs and CL |
 | [Wen, Gong, Ma, Xu 2021, Economic Modelling](https://econpapers.repec.org/RePEc:eee:ecmode:v:95:y:2021:i:c:p:374-384) | first half hour predicts the last one in USO 2006-2018; inventory news adds nothing | search summary |
 | [Wen, Indriawan, Lien, Xu 2023, Energy Journal](https://digital.library.adelaide.edu.au/dspace/bitstream/2440/141224/2/hdl_141224.pdf) | on EIA days the release half hour predicts the last one (contradicts the paper above) | search summary |
 | [Wen, Wang, Zhang 2021, Economic Modelling](https://ideas.repec.org/a/eee/ecmode/v96y2021icp209-219.html) | Chinese crude futures reverse intraday, mostly when volume and volatility are high | search summary |
 | Zarattini, Aziz, Barbon 2024, "Beat the Market" (SPY) | noise-area breakout, 14 days, multiplier 1 | second-hand (indicator descriptions) |
 | Holmberg et al., opening-range breakout on US crude 1983-2011 | profitable, mostly in the last decade of the sample | second-hand |
 | [Bailey, Lopez de Prado 2014, Deflated Sharpe Ratio](https://papers.ssrn.com/abstract=2460551) | the best of many trials looks good by luck | search summary; the lab uses Holm and alpha spending instead |
+| [Mou 2011, Goldman roll](https://papers.ssrn.com/abstract=1716841) | index funds move prices on roll days, mostly the spread between months | search summary |
+| [New York Fed staff report 598](https://www.newyorkfed.org/medialibrary/media/research/staff_reports/sr598.pdf) | oil volatility and volume stay high up to 40 minutes after FOMC | full text, searched |
 | [EIA weekly report archive](https://www.eia.gov/petroleum/supply/weekly/archive/) | release dates since 2011-08 | page parsed by `inputs/build_eia.py`; times checked against volume spikes |
 
-Depth still missing: full text of the oil papers (costs, sample, exact windows), and anything on TAS and settlement flow.
+Depth still missing: full text of the three Wen papers (the library link returned only a web shell), and anything on TAS and settlement flow.

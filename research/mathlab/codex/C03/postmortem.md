@@ -1,0 +1,13 @@
+# C03 breaker postmortem
+
+**Four positives.** The ledger has 14 scored rules, zero passes and four WEAK (H01, H09, H10, H13). All four are continuation bets around large moves or volatile conditions and turn negative after removing their five best days. The common story was identified after scoring. Under independent, continuous stressed-net outcomes symmetric around zero (zero edge **after** costs), the probability of at least four positives is **97.13%** (Binomial(14, 0.5), seven expected). Shared CL sessions and exposures undermine independence. Zero gross edge implies negative expected stressed net, with sign probabilities that depend on each rule’s variance, costs and exposure. The 97.13% is an illustrative benchmark.
+
+**One ridge trial.** The record favors spending the next trial on a different mechanism. Yearly refits put each forecast out of sample relative to its fitted coefficients. Feature choice, horizon and policy inherit discovery selection, so pooled discovery is exploratory. Freeze the feature definitions, sampling grid, training start, yearly refit, penalty and decision policy before scoring. Any scored revision is another trial. Fit scaling and missing-value rules on training only, purge forward labels crossing refit boundaries, and use past-only volatility, VWAP and roll inputs.
+
+Overlapping 60-minute labels reduce effective sample size. Measure uncertainty on the realized daily strategy P&L with flat days and blocks. Align labels with executable entry and exit bars, freeze session, roll, stop and cap rules, and retain one position at 1 CL. Convert the forecast back to dollars per contract using the past volatility scale before applying the $48.08 hurdle. Report trade count and uncertainty under stressed fills.
+
+**Stop rule.** Keep the discovery gates. A passer gets one owner-authorized test of the frozen protocol on clean forward data, with the existing confirm error budget. Predeclare a minimum Combine-relevant net edge at the expected risk and trade rate, plus a fixed horizon powered to distinguish it from zero. A discovery failure or failure to clear the frozen forward gates ends this 1-minute CL price/volume research line. An upper confidence bound below the minimum actionable edge supports economic futility. An inconclusive result still exhausts the trial budget.
+
+**Data.** Historical CL market-by-order messages with executions across rolls would add queue changes and order flow hidden by bars, plus a way to audit fills. Their unproven incremental edge gives no reason to buy them before the ridge test. Any purchase requires owner approval.
+
+**Ruling: amended (b).**

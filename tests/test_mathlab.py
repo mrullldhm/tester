@@ -7,10 +7,10 @@ import pytest
 from cltester.data import add_session
 from research.mathlab import lab
 from research.mathlab.grid import Grid, past, sess
-from research.mathlab.models import c01, c02
+from research.mathlab.models import c01, c02, c03
 from research.mathlab.stats import block_p, holm
 
-MODELS = {**c01.MODELS, **c02.MODELS}
+MODELS = {**c01.MODELS, **c02.MODELS, **c03.MODELS}
 
 
 def make_bars(days):
