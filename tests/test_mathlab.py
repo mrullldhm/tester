@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from cltester.data import add_session
-from research.mathlab import extra, lab, measure
+from research.mathlab import extra, lab, measure, measure_map
 from research.mathlab.grid import Grid, past, sess
 from research.mathlab.inputs.buy import gaps
 from research.mathlab.models import c01, c02, c03, c04
@@ -257,3 +257,31 @@ def test_pairs_measure_what_the_spec_says(bars):
     assert row["x"] == pytest.approx(ticks.loc["10:29", "close"] - ticks.loc["10:00", "open"])
     assert row["y"] == pytest.approx(ticks.loc["10:59", "close"] - ticks.loc["10:30", "open"])
     assert row["efficiency"] == pytest.approx(abs(row["x"]) / (last["high"].max() - last["low"].min()))
+
+
+def test_map_table_matches_raw_bars(bars):
+    g = Grid(bars)
+    t = measure_map.table(g, 60)
+    row = t[(t["day"] == 80)].iloc[2]  # window 10:30-11:29, now = 10:29
+    clock = bars["ct"].dt.strftime("%H:%M")
+    c = {k: 100 * bars[clock == k].set_index("trading_day")["close"] for k in ("10:29", "10:24", "13:29")}
+    five, days = c["10:29"] - c["10:24"], g.days
+    assert row["5m"] == pytest.approx(np.clip(five[days[80]] / five.abs()[days[60:80]].mean(), -5, 5))
+    past5 = c["10:29"] - c["13:29"].shift(5)  # one contract: today's part plus four days
+    assert row["5d"] == pytest.approx(np.clip(past5[days[80]] / past5.abs()[days[60:80]].mean(), -5, 5))
+    assert len(t) == 6 * len(days) and len(measure_map.table(g, 240)) == len(days)
+
+
+def test_map_tells_lead_closed_and_unresolved_apart(monkeypatch):
+    monkeypatch.setattr(measure_map, "DRAWS", 500)
+    rng = np.random.default_rng(4)
+    days = 1900
+
+    def cell(per_day, r):
+        d = np.repeat(np.arange(days), per_day)
+        x = rng.normal(size=len(d))
+        return d, x, r * x + np.sqrt(1 - r * r) * rng.normal(size=len(d))
+    out = measure_map.measure({("a", 1): cell(6, 0.25), ("b", 1): cell(12, 0.0), ("c", 1): cell(1, 0.045)}, days)
+    assert out["verdict"].tolist()[:2] == ["LEAD", "CLOSED"] and abs(out["r"][0] - 0.25) < 0.03
+    few = {("d", 1): tuple(a[:300] for a in cell(1, 0.0))}
+    assert measure_map.measure(few, days)["verdict"][0] == "UNRESOLVED"
