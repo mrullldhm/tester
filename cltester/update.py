@@ -72,7 +72,8 @@ def from_databento(start: pd.Timestamp, end: pd.Timestamp | None, yes: bool, sym
 
     client = db.Historical(key("DATABENTO_API_KEY"))
     avail = pd.Timestamp(str(client.metadata.get_dataset_range(dataset=DATASET)["end"])).tz_convert("UTC")
-    end = min(end, avail) if end is not None else avail
+    # whole minutes only: a half-built last bar would never be repaired, the next update starts one minute after it
+    end = (min(end, avail) if end is not None else avail).floor("min")
     if end <= start:
         print(f"[databento] nothing new: data available to {avail}")
         return pd.DataFrame(columns=COLUMNS)
@@ -81,8 +82,14 @@ def from_databento(start: pd.Timestamp, end: pd.Timestamp | None, yes: bool, sym
     req = {"dataset": DATASET, "symbols": [symbol], "stype_in": "continuous" if symbol == FRONT else "raw_symbol",
            "schema": "ohlcv-1m",
            "start": start, "end": end}
-    cost = client.metadata.get_cost(**req)  # type: ignore[arg-type]  # databento stubs reject a kwargs dict
-    print(f"[databento] {symbol} ohlcv-1m {start} -> {end}: quoted cost ${cost:.4f}")
+    def_start = start - pd.Timedelta(days=7)
+    bars_cost = client.metadata.get_cost(**req)  # type: ignore[arg-type]  # databento stubs reject a kwargs dict
+    # The contracts are only known after the bars arrive, so quote the most the range can hold: one per month + 2.
+    contracts = (end.year - start.year) * 12 + end.month - start.month + 2 if symbol == FRONT else 1
+    defs_cost = contracts * client.metadata.get_cost(
+        **{**req, "schema": "definition", "start": def_start})  # type: ignore[arg-type]
+    print(f"[databento] {symbol} ohlcv-1m {start} -> {end}: quoted cost ${bars_cost + defs_cost:.4f} "
+          f"(bars ${bars_cost:.4f} + definitions at most ${defs_cost:.4f})")
     if not yes and input("Download? [y/N] ").strip().lower() != "y":
         raise SystemExit("cancelled")
     bars = client.timeseries.get_range(**req).to_df().reset_index()  # type: ignore[arg-type]
@@ -90,7 +97,7 @@ def from_databento(start: pd.Timestamp, end: pd.Timestamp | None, yes: bool, sym
         return pd.DataFrame(columns=COLUMNS)
     ids = sorted(bars["instrument_id"].unique().tolist())
     defs = client.timeseries.get_range(dataset=DATASET, symbols=ids, stype_in="instrument_id", schema="definition",
-                                       start=start - pd.Timedelta(days=7), end=end).to_df()
+                                       start=def_start, end=end).to_df()
     names = defs.drop_duplicates("instrument_id", keep="last").set_index("instrument_id")["raw_symbol"]
     out = pd.DataFrame({"ts": pd.to_datetime(bars["ts_event"], utc=True),
                         "raw_symbol": bars["instrument_id"].map(names)})

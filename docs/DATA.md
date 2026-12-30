@@ -30,7 +30,8 @@
 earlier download, same checks, never written into `cl1/`). Use it to match journal fills to the contract actually
 traded when the continuous series has already rolled.
 
-Databento costs money: show the owner the quote and get a yes before `--yes`. Only one update runs at a time
+Databento costs money: show the owner the quote (bars + contract definitions) and get a yes before `--yes`.
+The end is cut to a whole minute, so a half-built last bar is never stored. Only one update runs at a time
 (`data/.update.lock`), and files are written to a temp name then renamed, so a crash never leaves half a file.
 A Databento update replaces any Massive bars it now covers. Every update is checked: on the $0.01 tick, low ≤ open/close ≤ high, unique times, CL only.
 
