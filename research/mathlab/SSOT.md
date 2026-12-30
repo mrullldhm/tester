@@ -11,7 +11,8 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Strategy found | **No** |
 | Trials used | 15 (C01: 6, C02: 3, C03: 5, C04: 1; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
 | Now | C01-C04 closed: 11 DEAD, 4 WEAK. **Price/volume-only research on 1-minute front-month bars is ended** (rule declared before C04) |
-| **Next action** | **Owner decision: new CL data.** Recommended: quotes each minute (`bbo-1m`, $3.59) and second-month minute bars (`CL.v.1`, $7.42), discovery years only, about $11. See "New data" in section 6. After a yes: extend the loader, write C05 |
+| Data bought 2026-12-30 | about $11 (owner's yes): minute quotes and second-month bars, 2010-06..2017, in `data/mathlab/` (local, not committed) |
+| **Next action** | 1. If `data/mathlab/` has no `CL.v.0_bbo-1m_2010-11-15_2018-01-01.parquet`: run `.venv/bin/python -m research.mathlab.inputs.buy CL.v.0 bbo-1m 2010-11-15 2018-01-01 --max-usd 0` (fetches the paid order, never buys again; order files expire 30 days after 2026-12-30). 2. Report the real spread by clock time and year. 3. Size the depth-imbalance draft (counts and unsigned moves only), then write C05 |
 
 Steps for every cohort: spec, other agent's review, both codes written separately, `freeze`, `match`, `run discovery`,
 other agent recomputes profit and writes a post-mortem, update this file, owner commits.
@@ -46,7 +47,8 @@ Bars are local and paid (`docs/DATA.md`); without `data/cl1` only the documents 
 | `codex/Cnn/` | Codex's independent code, trade lists, review | Codex only, and Codex writes nowhere else |
 | `registry.csv`, `trials.csv` | freezes, looks, voids; one row per trial | **code only**, append only, never edited |
 | `results/` | tables and trade lists | code only |
-| `inputs/` | public calendars used by models, with the script that builds them; part of the freeze | Claude |
+| `inputs/` | public calendars with the scripts that build them (part of the freeze); `buy.py` buys Databento files with a price cap | Claude |
+| `extra.py` | second-month bars and minute quotes on the grid; a cohort that uses it sets `EXTRA = True` | Claude |
 | `feasibility.py`, `cost_wall.py` | how much edge the Combine needs, and what costs take | Claude |
 
 No result may come from a notebook, a scratch script or a chat message. If it is not in `trials.csv`, it does not exist.
@@ -211,8 +213,23 @@ true Sharpe of 0.5 more often than not. What is shown: the tried ideas cannot pa
 | Trades with buyer/seller side | $391.66 | $224.17 | real aggressive flow |
 | Full order book by order, `mbo` | $45.49 (from 2017-05 only) | $357.58 | queues |
 
-Plan if bought: buy discovery years only; buy 2018-2021 only for a discovery passer. First measure the real spread by clock time.
+Bought: the first two rows, discovery years only. The first two streams broke; the part received was kept and only the rest was
+ordered. Rule: buy 2018-2021 only for a discovery passer. First measure the real spread by clock time.
 Then C05 with at most 3 models on imbalance and on the month spread. Old models stay closed whatever the real cost turns out to be.
+
+First look (no profit computed): the gap between the front and the next month moves about 1 tick in a typical half hour and 3 on
+a big one, while the front month moves 17 and 35. So a trade that waits for the gap to close cannot pay 2.4 ticks of cost. The
+second file holds the neighbour month on 90.5% of days at 10:29.
+
+C05 drafts refused on counts:
+
+| Draft | Signals | Reason |
+|---|---|---|
+| Next month leads the front (Codex) | 80 | below 120 trades |
+| Front move confirmed by the gap, followed (Claude) | 354 | same side as dead H08 on 83% of days, limit 70% |
+| Front move not confirmed by the gap, faded (Claude) | 124 | needs 12 gross ticks to be detectable |
+
+Still open: persistent bid/ask size imbalance (Codex), `codex/C05/drafts.md`.
 
 ### Dead ends inherited from the rest of the repo (do not repeat)
 
@@ -250,6 +267,8 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | C04 hurdle: twice the cost or once? | once | acceptable, disclose it | counts only: 42 trades against 757; gate is 120 | once the cost, changed before the freeze |
 | 2026-12-30 | Does the stop rule apply, although owner-rule profit is positive every year? | yes | yes | arithmetic: 1.8 gross ticks, about $600 a year at half stress | 1-minute price/volume research ended |
 | 2026-12-30 | Which data first? | minute quotes and second month | one-second quotes | price: $11 against $120 for the same years, and minute quotes already show spread and imbalance | cheap set first; owner decides |
+| 2026-12-30 | Do real quotes replace the cost stress? | no | no, add a check at most | rule: no softer gate after 15 failures | the $24.04 stress stays; the real spread is reported next to it |
+| 2026-12-30 | Next-month lead model? | gap moves too little | ranked first | size and count: 1-3 ticks per half hour, 80 signals | refused |
 
 ## 8. Idea queue (not yet tested)
 
@@ -258,7 +277,7 @@ Pick the next cohort from here. Add ideas any time; adding costs nothing, testin
 | Idea | Mechanism | Needs |
 |---|---|---|
 | OPEC meetings, FOMC | large scheduled news | too few events for the 120-trade gate (FOMC 8 a year); payroll and CPI were refused, see section 7 |
-| Bid/ask imbalance and spread between months (C05) | pressure and supply news are invisible in front-month bars | owner's yes to about $11 of data |
+| Bid/ask size imbalance (C05) | resting orders are invisible in price bars | the quote file, see section 1 |
 | Continuation bundle (H01, H06, H08, H09, H10, equal weight) | moves continue in US hours | forward data only; its parts were picked on discovery |
 | H02 low-volume reversal, H05 VWAP dislocation | withdrawn from C01: too few trades | a version that trades at least 120 times in discovery, justified without looking at profit |
 | Aggressive flow at noon | concentrated flow persists | trades with side (paid); the minute-bar version falls under the stop rule |

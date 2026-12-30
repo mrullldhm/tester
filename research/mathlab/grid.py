@@ -21,6 +21,9 @@ class Grid:
         shape = (len(self.days), 1440)
         self.pos = np.full(shape, -1)
         self.pos[d, m] = np.arange(len(df))
+        self.last_ts = df["ts"].iloc[-1]
+        self.name = np.full(shape, "", dtype=object)
+        self.name[d, m] = df["raw_symbol"].to_numpy()
         self.sym = np.full(shape, -1)
         self.sym[d, m] = pd.factorize(df["raw_symbol"])[0]
         for name in ("open", "high", "low", "close"):

@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from cltester.data import add_session
-from research.mathlab import lab
+from research.mathlab import extra, lab
 from research.mathlab.grid import Grid, past, sess
 from research.mathlab.models import c01, c02, c03, c04
 from research.mathlab.stats import block_p, holm
@@ -168,3 +168,30 @@ def test_fingerprint_guards_shared_model_code():
     assert lab.fingerprint("C04") != lab.fingerprint("C03")
     assert lab.score_start("C04", "discovery") == pd.Timestamp("2013-01-01")
     assert lab.score_start("C04", "confirm") == pd.Timestamp("2018-01-01")
+
+
+def test_delivery_months_cross_the_year_and_decade():
+    assert extra.month_no("CLF1", 2010) - extra.month_no("CLZ0", 2010) == 1
+    assert extra.month_no("CLF0", 2019) - extra.month_no("CLZ9", 2019) == 1
+    assert extra.month_no("CLZ2", 2012) - extra.month_no("CLH2", 2012) == 9
+
+
+def test_extra_data_lines_up_and_stops_at_the_last_bar(bars, tmp_path, monkeypatch):
+    b = bars.iloc[:3000]
+    q = pd.DataFrame({"ts_recv": b["ts"] + pd.Timedelta(minutes=1), "raw_symbol": "CLG2",
+                      "bid_px_00": b["close"], "ask_px_00": b["close"] + 0.01, "bid_sz_00": 5, "ask_sz_00": 7})
+    q.loc[10, "ask_px_00"] = q.loc[10, "bid_px_00"]  # locked
+    q.loc[11, "raw_symbol"] = "CLH2"  # another contract than the bar
+    q.to_parquet(tmp_path / "CL.v.0_bbo-1m_x.parquet")
+    n = pd.DataFrame({"ts_event": b["ts"], "raw_symbol": "CLH2", "close": b["close"] + 0.5, "volume": 1})
+    n.loc[20, "raw_symbol"] = "CLZ2"  # not the next month
+    n.to_parquet(tmp_path / "CL.v.1_ohlcv-1m_x.parquet")
+    monkeypatch.setattr(extra, "FOLDER", tmp_path)
+    extra._read.cache_clear()
+    g = Grid(b.iloc[:2000])
+    quote, after = extra.quotes(g), extra.next_month(g)
+    extra._read.cache_clear()
+    seen = g.pos >= 0
+    assert np.isfinite(quote["bid"][seen]).sum() == 1998 and np.isnan(quote["bid"][~seen]).all()
+    assert (quote["bid"][seen] == g.close[seen])[~np.isin(g.pos[seen], [10, 11])].all()
+    assert np.isfinite(after).sum() == 1999 and np.nanmax(np.abs(after - g.close - 50)) == 0

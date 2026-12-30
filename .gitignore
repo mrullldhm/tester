@@ -32,3 +32,6 @@ studies/rlm/family_parts/
 # math-model line: trade lists hold paid prices; rebuilt with research.mathlab.lab
 research/mathlab/results/C*/*_H*.csv
 research/mathlab/codex/C*/*_H*.csv
+
+# paid Databento data of the math-model line
+data/mathlab/

@@ -66,6 +66,8 @@ def fingerprint(cohort: str) -> str:
              *(ROOT / "cltester" / f"{n}.py" for n in ("engine", "data", "config", "metrics"))]
     files += sorted((HERE / "inputs").glob("*.csv"))
     files += [ROOT / "data" / "cl1" / f"year={y}.parquet" for y in range(2010, 2022)]
+    if getattr(module(cohort), "EXTRA", False):  # the cohort uses research.mathlab.extra
+        files += [HERE / "extra.py", *sorted((ROOT / "data" / "mathlab").glob("*.parquet"))]
     return hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in files)).hexdigest()[:16]
 
 
