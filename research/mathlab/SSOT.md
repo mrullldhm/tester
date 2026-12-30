@@ -9,9 +9,9 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 |---|---|
 | Updated | 2026-12-30 |
 | Strategy found | **No** |
-| Trials used | 14 (C01: 6, C02: 3, C03: 5; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
-| Now | C01-C03 closed: 10 DEAD, 4 WEAK. Do not retune, flip or bundle any of them. No more single-rule cohorts |
-| **Next action** | C04: one walk-forward ridge forecast, one trial. Write `hypotheses/C04.md` with everything listed under "C04 plan" (section 6); Codex reviews, both code it, then freeze. If it fails, price/volume-only research on 1-minute bars ends and the owner decides about new data |
+| Trials used | 15 (C01: 6, C02: 3, C03: 5, C04: 1; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
+| Now | C01-C04 closed: 11 DEAD, 4 WEAK. **Price/volume-only research on 1-minute front-month bars is ended** (rule declared before C04) |
+| **Next action** | **Owner decision: new CL data.** Recommended: quotes each minute (`bbo-1m`, $3.59) and second-month minute bars (`CL.v.1`, $7.42), discovery years only, about $11. See "New data" in section 6. After a yes: extend the loader, write C05 |
 
 Steps for every cohort: spec, other agent's review, both codes written separately, `freeze`, `match`, `run discovery`,
 other agent recomputes profit and writes a post-mortem, update this file, owner commits.
@@ -185,18 +185,34 @@ C03, same period and rules (`results/C03/discovery.csv`). Both codes gave the sa
   chance of a positive net, at least 4 of 14 would be positive 97% of the time (Codex; assumes independent models). So the
   WEAK list is no evidence of an edge.
 
-### C04 plan (agreed 2026-12-30, amended by Codex)
+C04, walk-forward: 2013-2017 scored, each year predicted from earlier years (`results/C04/discovery.csv`). Both codes gave the
+same 757 trades; Codex recomputed profit: same.
 
-One ridge regression of the next 60-minute move, in units of past volatility, on about 10 features fixed in advance. Each
-year is predicted by a fit on earlier years only. The spec must fix, before any score:
+| Model | Trades | Owner-rule net per trade | Stressed net per trade | Years positive | p | Verdict |
+|---|---|---|---|---|---|---|
+| H17 ridge forecast, 9 features, hourly | 757 | +$14 | -$6 | 3/5 | 0.66 | DEAD |
 
-- features, sampling times, training start, yearly refit, penalty, scaling and missing-value rules (training data only);
-- labels lined up with the real entry and exit bars, and no training label crossing into the test year;
-- trade only when the forecast, back in dollars, exceeds $48.08 (twice the stressed cost); one position, 1 CL, same stop, cap,
-  roll and session rules as before;
-- the years that are scored (the first years only train), with gates adjusted to them;
-- any change after the score is a new trial. Feature choice was informed by C01-C03, so a pass is still exploratory and must
-  go through confirm.
+- Under owner fills it is positive in all 5 years, +$10,542 in total. That is 1.8 gross ticks per trade. With half the stress it
+  keeps about $4 a trade, some $600 a year: far from passing a Combine. Even the owner-rule
+  gain is only about 1.0 standard errors above zero, so luck can explain it.
+- Asked to beat twice the cost, the model found only 42 trades in five years.
+
+**Not shown by these 15 trials:** that minute bars hold no edge at all. The models share one history, and H17 would have missed a
+true Sharpe of 0.5 more often than not. What is shown: the tried ideas cannot pay for themselves at 1 CL.
+
+### New data (Databento quotes 2026-12-30, front month CL.v.0 unless noted; nothing bought)
+
+| Data | 2010-06..2017 | 2018..2021 | What it adds |
+|---|---|---|---|
+| Best bid/ask each minute, `bbo-1m` | $3.59 | $1.91 | the real spread, so real costs instead of a guess; bid/ask size imbalance |
+| Second-month 1-minute bars, `CL.v.1` | $7.42 | $4.50 | the spread between months: is a move supply news or noise? |
+| Settlement and open interest, `statistics` | $0.04 | $0.03 | daily positioning, coarse |
+| Best bid/ask each second, `bbo-1s` | $120.05 | $80.76 | finer imbalance (Codex's first choice, for a 36-minute window; window not quoted) |
+| Trades with buyer/seller side | $391.66 | $224.17 | real aggressive flow |
+| Full order book by order, `mbo` | $45.49 (from 2017-05 only) | $357.58 | queues |
+
+Plan if bought: buy discovery years only; buy 2018-2021 only for a discovery passer. First measure the real spread by clock time.
+Then C05 with at most 3 models on imbalance and on the month spread. Old models stay closed whatever the real cost turns out to be.
 
 ### Dead ends inherited from the rest of the repo (do not repeat)
 
@@ -228,9 +244,12 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Next step: passive entries on H10? | no | yes | arithmetic: with zero cost H10's Sharpe is about 0.46; 1.3 is needed | not worth it; see "The two walls" |
 | 2026-12-30 | Payroll/CPI follow-through and Friday short covering in C03? | drop own draft | drop own draft | move sizes: 13.6 ticks needed; Friday move too small | both refused |
 | 2026-12-30 | Does the H12 spec use a later bar? | code did not | spec text did | the lists differed by exactly that one trade | text fixed before the freeze |
-| 2026-12-30 | More single-rule cohorts? | no, one ridge model | no, one ridge with fixes | record: 0 of 14 | C04 plan above |
+| 2026-12-30 | More single-rule cohorts? | no, one ridge model | no, one ridge with fixes | record: 0 of 14 | C04, see section 6 |
 | 2026-12-30 | Where does a C04 passer go next? | confirm 2018-21 | straight to forward data | existing rule stands until the owner changes it | confirm, then owner |
 | 2026-12-30 | Buy order-book data now? | after C04 | after C04 | - | not yet; owner decides |
+| 2026-12-30 | C04 hurdle: twice the cost or once? | once | acceptable, disclose it | counts only: 42 trades against 757; gate is 120 | once the cost, changed before the freeze |
+| 2026-12-30 | Does the stop rule apply, although owner-rule profit is positive every year? | yes | yes | arithmetic: 1.8 gross ticks, about $600 a year at half stress | 1-minute price/volume research ended |
+| 2026-12-30 | Which data first? | minute quotes and second month | one-second quotes | price: $11 against $120 for the same years, and minute quotes already show spread and imbalance | cheap set first; owner decides |
 
 ## 8. Idea queue (not yet tested)
 
@@ -239,13 +258,12 @@ Pick the next cohort from here. Add ideas any time; adding costs nothing, testin
 | Idea | Mechanism | Needs |
 |---|---|---|
 | OPEC meetings, FOMC | large scheduled news | too few events for the 120-trade gate (FOMC 8 a year); payroll and CPI were refused, see section 7 |
-| Order-book data (CL market-by-order, Databento) | queue and aggressive flow are invisible in 1-minute bars | paid, owner decision; only after C04 |
+| Bid/ask imbalance and spread between months (C05) | pressure and supply news are invisible in front-month bars | owner's yes to about $11 of data |
 | Continuation bundle (H01, H06, H08, H09, H10, equal weight) | moves continue in US hours | forward data only; its parts were picked on discovery |
 | H02 low-volume reversal, H05 VWAP dislocation | withdrawn from C01: too few trades | a version that trades at least 120 times in discovery, justified without looking at profit |
-| Aggressive-flow proxy: volume-weighted sum of signed 1-minute returns, noon | concentrated flow persists | nothing |
+| Aggressive flow at noon | concentrated flow persists | trades with side (paid); the minute-bar version falls under the stop rule |
 | Volatility forecast (HAR) as a sizing rule for any confirmed model | constant risk per day raises Sharpe | a confirmed model |
 | Lead-lag with products (RB, HO) or Brent | common shocks reach CL late | paid data, and owner approval: this repo is CL only |
-| Calendar-spread and roll-window pressure | index funds roll on known days | second contract month (paid) |
 | Hidden Markov or change-point regime as a filter | edges exist only in some regimes | a confirmed model; high overfitting risk |
 
 Refused (agreed by both): free-form deep nets, reinforcement learning, genetic search, indicator grids, and old

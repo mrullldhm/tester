@@ -7,7 +7,7 @@ import pytest
 from cltester.data import add_session
 from research.mathlab import lab
 from research.mathlab.grid import Grid, past, sess
-from research.mathlab.models import c01, c02, c03
+from research.mathlab.models import c01, c02, c03, c04
 from research.mathlab.stats import block_p, holm
 
 MODELS = {**c01.MODELS, **c02.MODELS, **c03.MODELS}
@@ -78,7 +78,7 @@ def test_stress_costs_two_ticks_and_drops_impossible_fills():
 def desk(tmp_path, monkeypatch):
     monkeypatch.setattr(lab, "LOG", tmp_path / "registry.csv")
     monkeypatch.setattr(lab, "fingerprint", lambda c: "sha1")
-    monkeypatch.setattr(lab, "load", lambda phase: pytest.fail("bars were read"))
+    monkeypatch.setattr(lab, "load", lambda cohort, phase: pytest.fail("bars were read"))
 
 
 def test_run_refuses_unfrozen_changed_and_repeated(desk, monkeypatch):
@@ -122,7 +122,7 @@ def test_whole_path_finds_a_planted_edge_and_not_noise(tmp_path, monkeypatch):
     monkeypatch.setattr(lab, "TRIALS", tmp_path / "trials.csv")
     monkeypatch.setattr(lab, "fingerprint", lambda c: "sha1")
     monkeypatch.setattr(lab, "models", lambda c: {"H01": follow("09:59", "09:49"), "H02": follow("12:59", "12:49")})
-    monkeypatch.setattr(lab, "load", lambda phase: df)
+    monkeypatch.setattr(lab, "load", lambda cohort, phase: df)
     monkeypatch.setattr(lab, "PHASES", {"discovery": ("2012-01-01", "2013-01-01")})
     monkeypatch.setitem(lab.GATES, "discovery", {"trades": 50, "years": 1, "alpha": 0.10})
     lab.freeze("C01")
@@ -141,3 +141,30 @@ def test_whole_path_finds_a_planted_edge_and_not_noise(tmp_path, monkeypatch):
     assert out.loc["H01", "verdict"] == "PASS" and out.loc["H02", "verdict"] != "PASS"
     assert len(pd.read_csv(tmp_path / "trials.csv")) == 2
     assert list(lab.entrants("C01", "confirm")) == ["H01"]
+
+
+def test_ridge_learns_from_earlier_years_only():
+    """Fake bars where every hour from 08:30 repeats the direction of the 30 minutes before it."""
+    df = make_bars(560)  # 2012 and 2013, a little of 2014
+    m, day = df["sess_minute"].to_numpy(), df["trading_day"].factorize()[0]
+    price = df["close"].to_numpy().copy()
+    push = np.zeros(len(df))
+    for t in c04.SLOTS:
+        s = sess(c04.clock(t))
+        moved = np.sign(price[m == s] - price[m == s - 30])
+        push += np.clip(m - s, 0, 60) * 0.01 * moved[day]
+    for k in ("open", "high", "low", "close"):
+        df[k] = (df[k] + push).round(2)
+    sig = lab.signals(c04.h17, df)
+    years = df["trading_day"].dt.year.to_numpy()[sig.index]
+    assert years.min() == 2013 and len(sig) > 200  # 2012 only trains
+    lab.check_causal(c04.h17, df, sig, n=3)
+    c = df["close"].to_numpy()
+    ahead = c[np.minimum(sig.index + 60, len(c) - 1)] - c[sig.index]
+    assert (np.sign(ahead) == sig["side"]).mean() > 0.6
+
+
+def test_fingerprint_guards_shared_model_code():
+    assert lab.fingerprint("C04") != lab.fingerprint("C03")
+    assert lab.score_start("C04", "discovery") == pd.Timestamp("2013-01-01")
+    assert lab.score_start("C04", "confirm") == pd.Timestamp("2018-01-01")

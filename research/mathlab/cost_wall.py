@@ -27,7 +27,7 @@ def need(sigma: float) -> float:
 
 
 def main() -> None:
-    g = Grid(load("discovery"))
+    g = Grid(load("C01", "discovery"))
     rows = []
     for a, b in WINDOWS:
         move = np.where(g.same_sym((a, 0), (b, 0)), g.at(g.close, b) - g.at(g.open, a), np.nan)

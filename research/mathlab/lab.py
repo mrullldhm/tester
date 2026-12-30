@@ -59,8 +59,9 @@ def events(cohort: str) -> pd.DataFrame:
 
 
 def fingerprint(cohort: str) -> str:
-    """Everything that can change a result: spec, model, inputs, this lab, the engine and its settings, the bars."""
-    files = [HERE / "hypotheses" / f"{cohort}.md", HERE / "models" / f"{cohort.lower()}.py", HERE / "lab.py",
+    """Everything that can change a result: spec, models (they share helpers), inputs, this lab, the engine and its
+    settings, the bars."""
+    files = [HERE / "hypotheses" / f"{cohort}.md", *sorted((HERE / "models").glob("c*.py")), HERE / "lab.py",
              HERE / "grid.py", HERE / "stats.py",
              *(ROOT / "cltester" / f"{n}.py" for n in ("engine", "data", "config", "metrics"))]
     files += sorted((HERE / "inputs").glob("*.csv"))
@@ -75,11 +76,19 @@ def alpha(cohort: str, phase: str) -> float:
 
 
 # --- signals and trades ----------------------------------------------------------------------------------
-def load(phase: str) -> pd.DataFrame:
-    start, end = (pd.Timestamp(x) for x in PHASES[phase])
+def score_start(cohort: str, phase: str) -> pd.Timestamp:
+    """First day that counts. A model that learns may need the first years of discovery for training only."""
+    return max(pd.Timestamp(PHASES[phase][0]), pd.Timestamp(getattr(module(cohort), "SCORE_FROM", "2010")))
+
+
+def load(cohort: str, phase: str) -> pd.DataFrame:
+    """Bars up to the end of the phase, from the warm-up before it or from the module's HISTORY date."""
+    end = pd.Timestamp(PHASES[phase][1])
+    first = getattr(module(cohort), "HISTORY", None)
+    first = pd.Timestamp(first) if first else pd.Timestamp(PHASES[phase][0]) - pd.Timedelta(days=WARMUP_DAYS)
     df = load_period("dev")
     assert end <= pd.Timestamp(PERIODS["dev"][1])
-    keep = (df["trading_day"] >= start - pd.Timedelta(days=WARMUP_DAYS)) & (df["trading_day"] < end)
+    keep = (df["trading_day"] >= first) & (df["trading_day"] < end)
     return df[keep].reset_index(drop=True)
 
 
@@ -137,8 +146,12 @@ def judge(t: pd.DataFrame, days: list, phase: str) -> dict:
 
 
 # --- commands --------------------------------------------------------------------------------------------
+def module(cohort: str):
+    return importlib.import_module(f".models.{cohort.lower()}", __package__)
+
+
 def models(cohort: str) -> dict:
-    return importlib.import_module(f".models.{cohort.lower()}", __package__).MODELS
+    return module(cohort).MODELS
 
 
 def freeze(cohort: str) -> None:
@@ -182,8 +195,8 @@ def run(cohort: str, phase: str) -> pd.DataFrame:
         raise SystemExit(f"{cohort} {phase}: Codex's independent trade lists must match first")
     folder = HERE / "results" / cohort
     record(f"start {phase}", cohort, sha)  # logged before any bar is read, so a crash still leaves a trace
-    df = load(phase)
-    start = pd.Timestamp(PHASES[phase][0])
+    df = load(cohort, phase)
+    start = score_start(cohort, phase)
     days = [d for d in trading_days(df) if d >= start]
     bars = Bars.from_frame(df)
     folder.mkdir(parents=True, exist_ok=True)
@@ -213,11 +226,11 @@ def run(cohort: str, phase: str) -> pd.DataFrame:
 def match(cohort: str, phase: str) -> None:
     """Codex writes codex/<cohort>/<phase>_<id>.csv (entry_ts, side, entry, exit_ts, exit) from the spec alone.
     Prints trade counts only, so a mismatch is debugged without knowing which version earns more."""
-    df = load(phase)
+    df = load(cohort, phase)
     bars, bad = Bars.from_frame(df), []
     keys = ["entry_ts", "side", "entry", "exit_ts", "exit"]
     for name, model in entrants(cohort, phase).items():
-        a = trades_of(model, df, bars, pd.Timestamp(PHASES[phase][0]))[0][keys].copy()
+        a = trades_of(model, df, bars, score_start(cohort, phase))[0][keys].copy()
         b = pd.read_csv(HERE / "codex" / cohort / f"{phase}_{name}.csv")[keys]
         for t in (a, b):
             t[["entry", "exit"]] = t[["entry", "exit"]].round(2)
