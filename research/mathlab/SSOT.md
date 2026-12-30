@@ -14,7 +14,8 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
 | Read next | `diagnosis/D01.md`: why 16 models failed |
 | Last result | M05: INCONCLUSIVE. **Research on direction from CL's own past price is closed**, day and night (`measurements/M05_result.md`) |
-| **Next action** | Owner chooses a door (end of `measurements/M05_result.md`): new information, account terms, or stop. Codex and Claude suggest first a free audit for M04: do forecasts for the weekly oil report 2010-2021 exist with time stamps, from whom, at what price? No purchase, no test |
+| M04 audit | FAIL: free oil report forecasts exist, but nobody can prove when they were made, and they ignore Tuesday's API report (`measurements/M04_audit.md`). Closed, nothing bought |
+| **Next action** | Owner's own question comes first: do effects come in slow regimes? `measurements/M06_proposal.md` needs a yes and a choice of years. Otherwise the owner chooses: (a) trade side data, about $63 for 09:30-10:30 CT 2010-06..2017, then one measurement, no strategy; (b) account terms: pass goal, budget for attempts; (c) stop or pause |
 
 ## 2. Mission
 
@@ -128,7 +129,8 @@ measurement has reached it, so no strategy can run now. The same mechanism may n
 | M02 done | Does any of six known states change it? | same | **IMMATERIAL**: strongest 20% +0.5 ticks, upper end 1.4 |
 | M03 done | At which horizon could CL's own past carry enough skill in US hours? | `measurements/M03.md` | 65 of 70 cells **CLOSED**, 4 UNRESOLVED (shelved), 1 LEAD **withdrawn** as an artefact (D02) |
 | M05 done | The same outside US hours, plus drift by clock hour? | `measurements/M05.md` | **INCONCLUSIVE**: 64 of 87 night cells CLOSED, 23 UNRESOLVED, 0 PROVEN. By the rule set in advance the subject is closed |
-| M04 waits | Does the surprise in the oil report (reported minus expected) predict the move after a feasible entry? | about 390 releases to 2017, standard error of skill 0.05 | no free archive of forecasts for 2010-2017 found on 2026-12-30; needs a paid source |
+| M06 proposed | Does what paid in the last weeks pay tomorrow, so that a model could adapt to regimes? | `measurements/M06_proposal.md` | not run; reopens a closed subject, so only on the owner's yes |
+| M04 closed | Does the surprise in the oil report predict the move after a feasible entry? | `measurements/M04_audit.md` | **not measured**: forecasts failed the audit; may reopen only with time-stamped forecasts made after the API report |
 
 Specs in `measurements/`, runner `measure.py`. Codex codes every measurement separately and results stay hidden until both agree.
 Every ruler must first be run on data whose link is broken by shifts of whole days: it has to find nothing there.
@@ -145,7 +147,9 @@ Every ruler must first be run on data whose link is broken by shifts of whole da
 | A better rule on CL's own past moves can be found by trying more | **given up** | D01, M01, M02, M03, M05 | no more own-price direction work on 2010-2017 |
 | Nights reverse and US hours continue the move since 17:00 | idea only, seen after the look | M05: 12 cells, none away from zero | only the owner may revive it, on unused data |
 | Our ruler is sound | repaired in M05: 6.7% false alarms on shifted data | leave-one-year-out made a false lead (D02) | run every ruler on shifted data first |
-| Information from outside the price carries skill | **open, never touched** | all 16 models used CL's own data, plus dates | M04 |
+| One fixed direction per rule fits every market | **assumed by all 16 models, never tested for slow regimes** | M02 covers only states visible at the moment; averages near zero look the same with and without regimes (`diagnosis/regime_sim.py`) | M06 |
+| Information from outside the price carries skill | **open, never measured** | all 16 models used CL's own data, plus dates; M04 stopped at the data audit | trade side is the next candidate |
+| The oil surprise is result minus public forecast | damaged | the poll is older than Tuesday's API report | needs a forecast made after it |
 | Range is predictable | supported | r = 0.5 | useful only for cost, risk, or as a state |
 | Predicting range alone can pay | disproved for one outright future | optional stopping | no "trade the volatility" models without options |
 | Published intraday effects survive costs | damaged | H06, H07, H08, H09; the paper's own R2 is 0.15% for commodities against 2.45% for stock indexes | read costs and commodity numbers in the paper first |
@@ -344,6 +348,7 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Is looking outside US hours a new question or one more corner? | new question | real gap, but only one try | - | M05 once, end rule fixed in advance |
 | 2026-12-30 | M05 close enough to go on with other hours or cuts? | no | no | end rule fixed before the look | own-price direction closed |
 | 2026-12-30 | "CL's past offers a skill of at most 0.05" | said it of everything | true of M01 and M02 only; r is not skill | definitions | corrected |
+| 2026-12-30 | Use the free forecasts for one look that can only kill? | yes | no: errors can hide a real effect | rule: the more pessimistic side stands | M04 closed without a look |
 
 ## 8. Idea queue (not yet tested)
 
