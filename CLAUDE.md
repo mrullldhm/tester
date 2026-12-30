@@ -12,3 +12,5 @@
   swings; no other pivot method or swing settings. Signals use `swing_state` (point-in-time), never `swing_points`.
 - Indicators are computed vectorised over every bar in `signals()`; a signal on bar i may only use data up to bar i.
 - Spot-check trades against raw bars before calling any result real.
+- **Math-model research line:** separate from everything else. Start at `research/mathlab/SSOT.md` and follow its rules;
+  results only through `research.mathlab.lab`.

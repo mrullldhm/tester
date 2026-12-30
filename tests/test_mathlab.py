@@ -1,0 +1,141 @@
+"""Math-model lab: statistics, no use of later bars, stress costs, and the refusals that stop silent overfitting."""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from cltester.data import add_session
+from research.mathlab import lab
+from research.mathlab.grid import Grid, past, sess
+from research.mathlab.models.c01 import MODELS
+from research.mathlab.stats import block_p, holm
+
+
+def make_bars(days):
+    """Weekdays of random-walk minutes, 17:00 to 15:59 CT, one contract."""
+    rng = np.random.default_rng(3)
+    ts = [t for d in pd.bdate_range("2012-01-03", periods=days)
+          for t in pd.date_range(d - pd.Timedelta(hours=7), periods=1380, freq="min", tz="America/Chicago")]
+    c = 9000 + rng.integers(-3, 4, len(ts)).cumsum()
+    o = np.r_[9000, c[:-1]]
+    return add_session(pd.DataFrame({
+        "ts": pd.DatetimeIndex(ts).tz_convert("UTC"), "raw_symbol": "CLG2", "open": o / 100,
+        "high": (np.maximum(o, c) + 1) / 100, "low": (np.minimum(o, c) - 1) / 100, "close": c / 100,
+        "volume": rng.integers(1, 500, len(ts)), "vendor": "x"}))
+
+
+@pytest.fixture(scope="module")
+def bars():
+    return make_bars(130)
+
+
+def test_block_p_is_fair_without_edge_and_sees_a_real_one():
+    rng = np.random.default_rng(1)
+    p = [block_p(rng.normal(0, 1, 500), reps=400) for _ in range(300)]
+    assert 0.06 < np.mean(np.array(p) <= 0.10) < 0.15
+    assert block_p(rng.normal(0.2, 1, 1000), reps=2000) < 0.001
+
+
+def test_holm():
+    assert holm({"a": 0.01, "b": 0.04, "c": 0.03}) == pytest.approx({"a": 0.03, "c": 0.06, "b": 0.06})
+
+
+def test_past_excludes_today():
+    assert past(np.arange(5.0), "mean", days=3).tolist()[2:] == [0.5, 1.0, 2.0]
+
+
+def test_grid_places_clock_times(bars):
+    g = Grid(bars)
+    i = g.pos[5, sess("09:59")]
+    assert bars["ct"][i].strftime("%H:%M") == "09:59"
+    assert g.at(g.close, "09:59", 1)[6] == round(bars["close"][i] * 100)
+
+
+@pytest.mark.parametrize("name", MODELS)
+def test_models_use_no_later_bar(bars, name):
+    sig = lab.signals(MODELS[name], bars)
+    assert len(sig) and sig.index.is_unique
+    lab.check_causal(MODELS[name], bars, sig, n=3)
+
+
+def test_causal_check_catches_a_cheat(bars):
+    def cheat(g):
+        return [("09:59", np.nan_to_num(np.sign(g.at(g.close, "10:30") - g.at(g.close, "09:59"))).astype(int), 30)]
+    with pytest.raises(AssertionError):
+        lab.check_causal(cheat, bars, lab.signals(cheat, bars))
+
+
+def test_stress_costs_two_ticks_and_drops_impossible_fills():
+    t = pd.DataFrame({"signal_bar": [1, 2], "entry": [80.0, 80.1], "side": [1, 1], "qty": [1, 1], "net": [100.0, 50.0],
+                      "mae": [-10.0, -10.0], "path": [(np.zeros(1), np.zeros(1))] * 2})
+    out = lab.stress(t, pd.Series([80.1, 80.1], index=[1, 2]))
+    assert out["net"].tolist() == [80.0] and out["path"][0][1][0] == -20
+
+
+@pytest.fixture
+def desk(tmp_path, monkeypatch):
+    monkeypatch.setattr(lab, "LOG", tmp_path / "registry.csv")
+    monkeypatch.setattr(lab, "fingerprint", lambda c: "sha1")
+    monkeypatch.setattr(lab, "load", lambda phase: pytest.fail("bars were read"))
+
+
+def test_run_refuses_unfrozen_changed_and_repeated(desk, monkeypatch):
+    with pytest.raises(SystemExit, match="not frozen"):
+        lab.run("C01", "discovery")
+    lab.freeze("C01")
+    with pytest.raises(SystemExit, match="already frozen"):
+        lab.freeze("C01")
+    with pytest.raises(SystemExit, match="must match first"):
+        lab.run("C01", "discovery")
+    with pytest.raises(SystemExit, match="finished discovery"):
+        lab.run("C01", "confirm")
+    lab.record("done discovery", "C01", "sha1")
+    with pytest.raises(SystemExit, match="one look"):
+        lab.run("C01", "discovery")
+    monkeypatch.setattr(lab, "fingerprint", lambda c: "sha2")
+    with pytest.raises(SystemExit, match="changed since"):
+        lab.run("C01", "discovery")
+    lab.record("void", "C01", "sha2", "bug")
+    lab.freeze("C01")
+
+
+def test_phases_stay_inside_dev_and_alpha_is_shared():
+    assert max(end for _, end in lab.PHASES.values()) == "2022-01-01"
+    assert sum(lab.alpha(f"C{c:02d}", "confirm") for c in range(1, 500)) < 0.05
+
+
+def test_whole_path_finds_a_planted_edge_and_not_noise(tmp_path, monkeypatch):
+    """freeze -> match -> run on fake bars: 10:00-10:30 repeats the direction of 09:50-09:59, 13:00 is noise."""
+    df = make_bars(270)
+    m, day = df["sess_minute"].to_numpy(), df["trading_day"].factorize()[0]
+    before = df[m == sess("09:59")]["close"].to_numpy() - df[m == sess("09:49")]["close"].to_numpy()
+    push = np.clip(m - sess("09:59"), 0, 30) * 0.03 * np.sign(before)[day]
+    for k in ("open", "high", "low", "close"):
+        df[k] = (df[k] + push).round(2)
+
+    def follow(t, back):
+        return lambda g: [(t, np.nan_to_num(np.sign(g.at(g.close, t) - g.at(g.close, back))).astype(int), 30)]
+    monkeypatch.setattr(lab, "HERE", tmp_path)
+    monkeypatch.setattr(lab, "LOG", tmp_path / "registry.csv")
+    monkeypatch.setattr(lab, "TRIALS", tmp_path / "trials.csv")
+    monkeypatch.setattr(lab, "fingerprint", lambda c: "sha1")
+    monkeypatch.setattr(lab, "models", lambda c: {"H01": follow("09:59", "09:49"), "H02": follow("12:59", "12:49")})
+    monkeypatch.setattr(lab, "load", lambda phase: df)
+    monkeypatch.setattr(lab, "PHASES", {"discovery": ("2012-01-01", "2013-01-01")})
+    monkeypatch.setitem(lab.GATES, "discovery", {"trades": 50, "years": 1, "alpha": 0.10})
+    lab.freeze("C01")
+    theirs = tmp_path / "codex" / "C01"
+    theirs.mkdir(parents=True)
+    for name, model in lab.models("C01").items():
+        t, _ = lab.trades_of(model, df, lab.Bars.from_frame(df), pd.Timestamp("2012-01-01"))
+        t.drop(columns="path").to_csv(theirs / f"discovery_{name}.csv", index=False)
+    good = (theirs / "discovery_H01.csv").read_text()
+    (theirs / "discovery_H01.csv").write_text("\n".join(good.splitlines()[:-1]))
+    with pytest.raises(SystemExit, match="NO MATCH"):
+        lab.match("C01", "discovery")
+    (theirs / "discovery_H01.csv").write_text(good)
+    lab.match("C01", "discovery")
+    out = lab.run("C01", "discovery").set_index("id")
+    assert out.loc["H01", "verdict"] == "PASS" and out.loc["H02", "verdict"] != "PASS"
+    assert len(pd.read_csv(tmp_path / "trials.csv")) == 2
+    assert list(lab.entrants("C01", "confirm")) == ["H01"]

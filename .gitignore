@@ -28,3 +28,7 @@ studies/swing_confluence/codex3/*.parquet
 
 # RLM family-wise check: per-version daily P&L (158 MB), rebuilt by studies/rlm/family.py --collect
 studies/rlm/family_parts/
+
+# math-model line: trade lists hold paid prices; rebuilt with research.mathlab.lab
+research/mathlab/results/C*/*_H*.csv
+research/mathlab/codex/C*/*_H*.csv
