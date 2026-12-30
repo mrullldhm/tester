@@ -1,0 +1,7 @@
+# MUST FIX
+
+The forward-only ridge fit avoids training on future years. The bootstrap freezes those fits, so it does not propagate training uncertainty or the dependence created when successive prediction years reuse training rows. A 20-day block also falls short of the potential dependence induced by overlapping 20-day moves and their trailing 20-day scales. The 60 shifted maps test false positives around a constructed null. They do not establish coverage near the limits, where a narrow interval can wrongly close the map. Check coverage and block-length sensitivity with the complete forward-fit procedure, or explicitly narrow the inference to the frozen predictions and justify that target.
+
+The limits translate pooled correlation into Combine pass rates through a straight-line, bell-curve model. Correlation alone does not constrain the expected move in the strongest tenth. A small pooled correlation can coexist with a useful tail or opposite effects across clock times. Dependence can move pass rates in either direction. The stated assumptions give a model-based benchmark, with no guaranteed bound on attainable skill. Restrict any closure claim to the specified statistics and benchmark.
+
+Specify whether data before June 2010 can warm up the scales, which random stream defines the simultaneous band, and how undefined resamples and yearly signs count. Agree on these before comparing implementations.

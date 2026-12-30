@@ -13,8 +13,8 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Now | **Strategy tests are stopped by the owner (2026-12-30)** and blocked in code. Phase: understand, then measure, then build. C01-C05 stay closed |
 | Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
 | Read next | `diagnosis/D01.md`: why 16 models failed |
-| Last result | M03: in US hours no window of CL's own past, 5 minutes to 20 days, is near what the account needs. Its one lead was made by our ruler and is withdrawn (`measurements/M03_result.md`) |
-| **Next action** | M05: the same question for the hours before 08:30 CT, on the terms at the end of `measurements/M03_result.md`. It is the last try for own-price direction: whatever it says, that subject is then closed or proven |
+| Last result | M05: INCONCLUSIVE. **Research on direction from CL's own past price is closed**, day and night (`measurements/M05_result.md`) |
+| **Next action** | Owner chooses a door (end of `measurements/M05_result.md`): new information, account terms, or stop. Codex and Claude suggest first a free audit for M04: do forecasts for the weekly oil report 2010-2021 exist with time stamps, from whom, at what price? No purchase, no test |
 
 ## 2. Mission
 
@@ -127,7 +127,7 @@ measurement has reached it, so no strategy can run now. The same mechanism may n
 | M01 done | Does direction behave differently after a wide than after a narrow half hour? | `measurements/M01_M02.md` | **IMMATERIAL**: +0.7 and +0.1 ticks, upper ends 1.5 and 0.7 |
 | M02 done | Does any of six known states change it? | same | **IMMATERIAL**: strongest 20% +0.5 ticks, upper end 1.4 |
 | M03 done | At which horizon could CL's own past carry enough skill in US hours? | `measurements/M03.md` | 65 of 70 cells **CLOSED**, 4 UNRESOLVED (shelved), 1 LEAD **withdrawn** as an artefact (D02) |
-| M05 next | The same outside US hours? | terms in `measurements/M03_result.md` | ends or proves own-price direction |
+| M05 done | The same outside US hours, plus drift by clock hour? | `measurements/M05.md` | **INCONCLUSIVE**: 64 of 87 night cells CLOSED, 23 UNRESOLVED, 0 PROVEN. By the rule set in advance the subject is closed |
 | M04 waits | Does the surprise in the oil report (reported minus expected) predict the move after a feasible entry? | about 390 releases to 2017, standard error of skill 0.05 | no free archive of forecasts for 2010-2017 found on 2026-12-30; needs a paid source |
 
 Specs in `measurements/`, runner `measure.py`. Codex codes every measurement separately and results stay hidden until both agree.
@@ -141,8 +141,10 @@ Every ruler must first be run on data whose link is broken by shifts of whole da
 | CL direction is close to unpredictable on average at 30 minutes | supported | r = 0.012, 20,504 pairs | stop unconditional momentum and fade rules |
 | Direction depends on the volatility state, or on volume, spread, day trend, clock or oil report | **disproved as measured**, half-hour horizon | M01, M02: skill at most about 0.05 | no more filters on half-hour momentum or reversal |
 | Some other horizon of CL's own past carries enough skill in US hours | **disproved** for the next 5-120 minutes, straight-line; 4 daily cells unresolved | M03: abs(r) at most 0.047 | no more window lengths |
-| Edges sit in US hours | **open, inherited, never checked by us** | all our work covers 08:30-14:30 CT | M05 |
-| Our ruler is sound | damaged | leave-one-year-out made a false lead (D02) | run every ruler on shifted data first |
+| Edges sit in US hours | not supported either way | M05: nights are no better, no hour drifts | hours are not the cure |
+| A better rule on CL's own past moves can be found by trying more | **given up** | D01, M01, M02, M03, M05 | no more own-price direction work on 2010-2017 |
+| Nights reverse and US hours continue the move since 17:00 | idea only, seen after the look | M05: 12 cells, none away from zero | only the owner may revive it, on unused data |
+| Our ruler is sound | repaired in M05: 6.7% false alarms on shifted data | leave-one-year-out made a false lead (D02) | run every ruler on shifted data first |
 | Information from outside the price carries skill | **open, never touched** | all 16 models used CL's own data, plus dates | M04 |
 | Range is predictable | supported | r = 0.5 | useful only for cost, risk, or as a state |
 | Predicting range alone can pay | disproved for one outright future | optional stopping | no "trade the volatility" models without options |
@@ -340,10 +342,13 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | M03 map or oil report surprise next? | map | surprise | arithmetic on precision, see `measurements/M01_M02_result.md` | map first on Codex's terms, free check of forecast sources alongside |
 | 2026-12-30 | Is M03's only LEAD real? | suspected the ruler | not foreseen by either | D02, limit set before: 0.7%, found 3.7% | withdrawn |
 | 2026-12-30 | Is looking outside US hours a new question or one more corner? | new question | real gap, but only one try | - | M05 once, end rule fixed in advance |
+| 2026-12-30 | M05 close enough to go on with other hours or cuts? | no | no | end rule fixed before the look | own-price direction closed |
+| 2026-12-30 | "CL's past offers a skill of at most 0.05" | said it of everything | true of M01 and M02 only; r is not skill | definitions | corrected |
 
 ## 8. Idea queue (not yet tested)
 
-Ideas are not next tests. Each one must first become a belief (5b) and a measurement (5a).
+Ideas are not next tests. Each one must first become a belief (5b) and a measurement (5a). Ideas that use only CL's own past price are
+closed since M05.
 
 | Idea | Mechanism | Needs |
 |---|---|---|

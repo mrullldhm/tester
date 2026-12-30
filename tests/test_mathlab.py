@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from cltester.data import add_session
-from research.mathlab import extra, lab, measure, measure_map
+from research.mathlab import extra, lab, measure, measure_map, measure_night
 from research.mathlab.grid import Grid, past, sess
 from research.mathlab.inputs.buy import gaps
 from research.mathlab.models import c01, c02, c03, c04
@@ -285,3 +285,35 @@ def test_map_tells_lead_closed_and_unresolved_apart(monkeypatch):
     assert out["verdict"].tolist()[:2] == ["LEAD", "CLOSED"] and abs(out["r"][0] - 0.25) < 0.03
     few = {("d", 1): tuple(a[:300] for a in cell(1, 0.0))}
     assert measure_map.measure(few, days)["verdict"][0] == "UNRESOLVED"
+
+
+def test_night_verdicts_and_forward_fit():
+    out = pd.DataFrame({"session": "asia", "past": ["1d", "1d", "1d", "5d", "clock 18:00"], "next": 120,
+                        "low": [0.10, 0.10, 0.02, -0.03, -0.1], "high": [0.2, 0.2, 0.1, 0.03, 0.1],
+                        "years": ["7/8", "5/8", "8/8", "8/8", "4/8"]})
+    out["low60"], out["high60"] = out["low"], out["high"]
+    assert measure_night.judge(out)["verdict"].tolist() == ["PROVEN", "UNRESOLVED", "UNRESOLVED", "CLOSED", "CLOSED"]
+    rng = np.random.default_rng(2)
+    x = rng.normal(size=(8000, 6))
+    t = pd.DataFrame(x, columns=measure_night.JOINT).assign(day=np.repeat(np.arange(2000), 4), slot=0)
+    t["Y"] = 0.3 * x[:, 0] + rng.normal(size=8000)
+    years = 2010 + np.arange(2000) // 250
+    p = measure_night.forward(t, years)
+    assert years[p["day"]].min() == 2013 and np.corrcoef(p["x"], p["Y"])[0, 1] > 0.2
+    later = t.copy()
+    later.loc[years[later["day"]] == 2017, "Y"] *= -9  # the last year must not change what earlier years were told
+    q = measure_night.forward(later, years)
+    early = years[p["day"]] < 2017
+    assert np.allclose(p["x"][early], q["x"][early])
+
+
+def test_night_table_matches_raw_bars(bars):
+    g = Grid(bars)
+    t = measure_night.table(g, "europe", 120)
+    row = t[(t["day"] == 90) & (t["slot"] == sess("04:00"))].iloc[0]
+    clock = bars["ct"].dt.strftime("%H:%M")
+    at = {k: 100 * bars[clock == k].set_index("trading_day")[["open", "close"]]
+          for k in ("03:59", "17:00", "05:59", "04:00")}
+    session, y = at["03:59"]["close"] - at["17:00"]["open"], at["05:59"]["close"] - at["04:00"]["open"]
+    for got, move in ((row["session"], session), (row["Y"], y)):
+        assert got == pytest.approx(np.clip(move[g.days[90]] / move.abs()[g.days[70:90]].mean(), -5, 5))
