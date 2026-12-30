@@ -13,9 +13,8 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Now | **Strategy tests are stopped by the owner (2026-12-30)** and blocked in code. Phase: understand, then measure, then build. C01-C05 stay closed |
 | Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
 | Read next | `diagnosis/D01.md`: why 16 models failed |
-| Last result | M05: INCONCLUSIVE. **Research on direction from CL's own past price is closed**, day and night (`measurements/M05_result.md`) |
-| M04 audit | FAIL: free oil report forecasts exist, but nobody can prove when they were made, and they ignore Tuesday's API report (`measurements/M04_audit.md`). Closed, nothing bought |
-| **Next action** | Owner's own question comes first: do effects come in slow regimes? `measurements/M06_proposal.md` needs a yes and a choice of years. Otherwise the owner chooses: (a) trade side data, about $63 for 09:30-10:30 CT 2010-06..2017, then one measurement, no strategy; (b) account terms: pass goal, budget for attempts; (c) stop or pause |
+| Last result | M06 and M07, the owner's question about dynamic models: CLOSED. No slow regimes; no single or paired condition out of twelve, price or outside, day or night, 30 minutes to 4 hours, tells when to follow and when to fade (`measurements/M07_result.md`) |
+| **Next action** | Owner decides: (a) buyer/seller side of trades, about $63 for 09:30-10:30 CT 2010-06..2017, one frozen measurement of direction beyond price (Codex's ruling; Claude agrees, low odds); (b) account terms: pass goal, budget for attempts; (c) pause |
 
 ## 2. Mission
 
@@ -58,6 +57,7 @@ Bars are local and paid (`docs/DATA.md`); without `data/cl1` only the documents 
 | `measurements/`, `measure.py` | specs and results of measurements; the runner | Claude; Codex's own code in `codex/Mnn/` |
 | `measurements.csv` | verdicts of measurements; opens or blocks strategies | code only |
 | `inputs/` | public calendars with the scripts that build them (part of the freeze); `buy.py` buys Databento files with a price cap | Claude |
+| `inputs/outside.py` | outside states per day, known the evening before -> `data/mathlab/outside.csv` (local) | Claude |
 | `extra.py` | second-month bars and minute quotes on the grid; a cohort that uses it sets `EXTRA = True` | Claude |
 | `feasibility.py`, `cost_wall.py` | how much edge the Combine needs, and what costs take | Claude |
 
@@ -129,7 +129,8 @@ measurement has reached it, so no strategy can run now. The same mechanism may n
 | M02 done | Does any of six known states change it? | same | **IMMATERIAL**: strongest 20% +0.5 ticks, upper end 1.4 |
 | M03 done | At which horizon could CL's own past carry enough skill in US hours? | `measurements/M03.md` | 65 of 70 cells **CLOSED**, 4 UNRESOLVED (shelved), 1 LEAD **withdrawn** as an artefact (D02) |
 | M05 done | The same outside US hours, plus drift by clock hour? | `measurements/M05.md` | **INCONCLUSIVE**: 64 of 87 night cells CLOSED, 23 UNRESOLVED, 0 PROVEN. By the rule set in advance the subject is closed |
-| M06 proposed | Does what paid in the last weeks pay tomorrow, so that a model could adapt to regimes? | `measurements/M06_proposal.md` | not run; reopens a closed subject, so only on the owner's yes |
+| M06 done | Does what paid in the last 5, 20 or 60 days pay tomorrow, so that a model could adapt to regimes? | `measurements/M06.md` | **CLOSED**: links -0.04 to 0.00, upper end 0.07; regimes that matter would give 0.28 or more |
+| M07 done | Combined conditions, 2-4 hour moves, nights, outside regimes, all in one look | `measurements/M07.md` | **CLOSED**: 1,446 numbers, largest skill 0.05, none away from zero |
 | M04 closed | Does the surprise in the oil report predict the move after a feasible entry? | `measurements/M04_audit.md` | **not measured**: forecasts failed the audit; may reopen only with time-stamped forecasts made after the API report |
 
 Specs in `measurements/`, runner `measure.py`. Codex codes every measurement separately and results stay hidden until both agree.
@@ -147,8 +148,8 @@ Every ruler must first be run on data whose link is broken by shifts of whole da
 | A better rule on CL's own past moves can be found by trying more | **given up** | D01, M01, M02, M03, M05 | no more own-price direction work on 2010-2017 |
 | Nights reverse and US hours continue the move since 17:00 | idea only, seen after the look | M05: 12 cells, none away from zero | only the owner may revive it, on unused data |
 | Our ruler is sound | repaired in M05: 6.7% false alarms on shifted data | leave-one-year-out made a false lead (D02) | run every ruler on shifted data first |
-| One fixed direction per rule fits every market | **assumed by all 16 models, never tested for slow regimes** | M02 covers only states visible at the moment; averages near zero look the same with and without regimes (`diagnosis/regime_sim.py`) | M06 |
-| Information from outside the price carries skill | **open, never measured** | all 16 models used CL's own data, plus dates; M04 stopped at the data audit | trade side is the next candidate |
+| The edge exists but moves from regime to regime | damaged | M01, M02, M06, M07: twelve states, 66 pairs, slow regimes; three sessions, 30 minutes to 4 hours | no switching, hidden-regime, tree or neural model on the same inputs and years; not excluded by logic, but the budget is spent |
+| Information from outside the price carries skill | damaged as a **switch** (M07: volatility indexes, dollar, month gap, stocks, news days); open as a direct signal | M04 stopped at the data audit | trade side is the next candidate |
 | The oil surprise is result minus public forecast | damaged | the poll is older than Tuesday's API report | needs a forecast made after it |
 | Range is predictable | supported | r = 0.5 | useful only for cost, risk, or as a state |
 | Predicting range alone can pay | disproved for one outright future | optional stopping | no "trade the volatility" models without options |
@@ -349,6 +350,11 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | M05 close enough to go on with other hours or cuts? | no | no | end rule fixed before the look | own-price direction closed |
 | 2026-12-30 | "CL's past offers a skill of at most 0.05" | said it of everything | true of M01 and M02 only; r is not skill | definitions | corrected |
 | 2026-12-30 | Use the free forecasts for one look that can only kill? | yes | no: errors can hide a real effect | rule: the more pessimistic side stands | M04 closed without a look |
+| 2026-12-30 | Which years for M06? | 2010-2017 first | unused years only | owner | 2010-2017; 2018-2021 stays sealed |
+| 2026-12-30 | "One-size-fits-all did not cause the failure" | said it | overclaim | Codex's review | weakened, not disproved |
+| 2026-12-30 | Cover the gaps one by one, or not at all? | one joint look | reopens a closed subject | owner's order | M07, one error budget |
+| 2026-12-30 | First M07 design (ridge with all combinations) | built it | - | ruler test: planted 0.25 read as 0.05 | thrown away before the look |
+| 2026-12-30 | "No pair at 0.06, so richer models are pointless" | said it | does not follow | logic: effects can cancel inside a median split | withdrawn; not run for budget reasons |
 
 ## 8. Idea queue (not yet tested)
 
@@ -363,7 +369,7 @@ closed since M05.
 | Aggressive flow at noon | concentrated flow persists | trades with side (paid); the minute-bar version falls under the stop rule |
 | Volatility forecast (HAR) as a sizing rule for any confirmed model | constant risk per day raises Sharpe | a confirmed model |
 | Lead-lag with products (RB, HO) or Brent | common shocks reach CL late | paid data, and owner approval: this repo is CL only |
-| Hidden Markov or change-point regime as a filter | edges exist only in some regimes | a confirmed model; high overfitting risk |
+| Hidden Markov or change-point regime as a filter | edges exist only in some regimes | after M06: only with a confirmed base effect and a state signal known in real time |
 
 Refused (agreed by both): free-form deep nets, reinforcement learning, genetic search, indicator grids, and old
 pattern ideas renamed as math.

@@ -1,0 +1,7 @@
+# M07 interpretation
+
+**A.** The biggest overclaim is “the dynamic-model idea has now had a fair, powerful test … and found nothing to switch on.” M07 tested three signed past moves with median splits and pairwise products of twelve states, plus four rolling rules per group. It covered three sessions at 30 minutes and pooled 120 and 240 minutes. Opposite effects can cancel in that pool. All 1,446 scores were CLOSED at ±0.16 on 2010–2017. The largest absolute estimate was 0.052, every interval included zero, and both implementations agreed. Detection at 0.16 was demonstrated for the specific planted effects. The band was calibrated under a shifted global null, and the all-year medians and revised stocks series limit live interpretation.
+
+**B.** The logic fails. A single continuous state could favor continuation at both extremes and reversal in the middle, cancelling within each median half. A latent regime could also depend on the sequence of observations. The observed maximum gives no 0.06 bound on these effects, and M07 gives no power estimate for a prespecified test of them. Skip same-input HMM, neural and tree trials on these years under the frozen search budget.
+
+**C.** If the owner funds one more measurement, freeze a single test of whether aggressor-side flow adds directional information beyond price in the 09:30–10:30 CT window. The SSOT estimates about $63 for discovery data. Odds of an account-relevant edge are low and unquantified. Different account terms change the hurdle. Keep confirmation sealed unless the frozen test produces a lead.

@@ -1,0 +1,8 @@
+**ACCEPTABLE.** Run the frozen measurement once. **MUST FIX** any claim that its intervals establish live performance or close the four topics generally.
+
+- All-year medians use future predictor values and condition on complete rows, including outcome availability. The bootstrap holds the labels fixed and omits threshold uncertainty. Freeze the discovery medians for any confirmation.
+- The 4.63 multiplier is an empirical global-null calibration from 200 shifts. Shifts can retain slow dependence and break contemporaneous volatility relationships. Check that the adaptive rules and outcome-dependent masks were recomputed in each shifted history before claiming their calibration. The exercise does not establish simultaneous coverage under mixed signals or dependence beyond the block length.
+- Long windows pool raw rows after defining switches within each horizon. Unequal counts and payoff scales change contributions, and opposite skills can cancel. Closure of the pool cannot close either horizon individually.
+- The outside builder lags observations, but stocks use revised values. The month gap can carry forward stale observations, and news uses historical release dates whose advance availability is unverified. These are retrospective proxy states unless vintage inputs and contemporaneous schedules are verified.
+- The 0.16 limit is an account benchmark. Scaled directional skill without fills, costs or sequencing does not establish a Combine pass rate across horizons.
+- CLOSED can bound the specified pooled and half-hour scores on these years under the frozen ruler. It cannot establish zero effect, close untested rules, or establish absence in sealed years. Ending the search is a budget decision.

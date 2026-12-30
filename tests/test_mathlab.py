@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from cltester.data import add_session
-from research.mathlab import extra, lab, measure, measure_map, measure_night
+from research.mathlab import extra, lab, measure, measure_joint, measure_map, measure_night, measure_regime
 from research.mathlab.grid import Grid, past, sess
 from research.mathlab.inputs.buy import gaps
 from research.mathlab.models import c01, c02, c03, c04
@@ -317,3 +317,49 @@ def test_night_table_matches_raw_bars(bars):
     session, y = at["03:59"]["close"] - at["17:00"]["open"], at["05:59"]["close"] - at["04:00"]["open"]
     for got, move in ((row["session"], session), (row["Y"], y)):
         assert got == pytest.approx(np.clip(move[g.days[90]] / move.abs()[g.days[70:90]].mean(), -5, 5))
+
+
+def test_regime_measure_sees_planted_regimes_only():
+    rng = np.random.default_rng(3)
+    days = 1900
+    d = np.repeat(np.arange(days), 11)
+    regime = np.where(np.arange(days) // 40 % 2 == 0, 1, -1)
+    noise = rng.normal(size=len(d))
+    flat, waves = (measure_regime.measure(measure_regime.daily(pd.DataFrame({"day": d, "v": v}), days), draws=300)
+                   for v in (noise, noise + 0.3 * regime[d]))
+    assert measure_regime.verdict(flat) == "CLOSED" and measure_regime.verdict(waves) == "NEEDS-CONFIRM"
+    assert abs((noise + 0.3 * regime[d]).mean()) < 0.02 and waves["value"][0] > 0.3  # the plain average hides it
+
+
+def test_regime_signal_uses_only_earlier_days():
+    k = {"n": np.full(100, 11.0), "s": np.random.default_rng(0).normal(size=100), "q": np.full(100, 11.0)}
+    changed = {a: b.copy() for a, b in k.items()}
+    changed["s"][80:] *= -3
+    a, b = (measure_regime.tables(x)["link"][:, 1] for x in (k, changed))
+    assert np.array_equal(a[:, :81], b[:, :81]) and not np.array_equal(a[:, 81:], b[:, 81:])
+
+
+def test_joint_switches_cover_all_pairs_and_split_at_the_median():
+    rng = np.random.default_rng(5)
+    t = pd.DataFrame(rng.normal(size=(400, 12)), columns=measure_joint.STATES)
+    w = measure_joint.switches(t)
+    assert w.shape == (400, 1 + 12 + 66) and set(np.unique(w)) == {-1.0, 1.0} and (w[:, 0] == 1).all()
+    i = measure_joint.SWITCHES.index(("range", "ovx"))
+    both = (t["range"] > t["range"].median()) == (t["ovx"] > t["ovx"].median())
+    assert np.array_equal(w[:, i], np.where(both, 1.0, -1.0))
+
+
+def test_joint_verdicts(monkeypatch, tmp_path):
+    (tmp_path / "band").write_text("4.6")
+    monkeypatch.setattr(measure_joint, "BAND", tmp_path / "band")
+    rng = np.random.default_rng(6)
+    days, per_day = 1900, 10
+
+    def sums(s):
+        u = (rng.normal(size=(days, per_day)) + s)
+        return np.array([np.full(days, per_day), u.sum(axis=1), (u ** 2).sum(axis=1)])
+    labels = pd.DataFrame({"group": ["g"] * 4, "base": ["b"] * 4, "switch": list("abcd")})
+    few = sums(0.0)
+    few[:, 200:] = 0
+    out = measure_joint.measure(labels, np.array([sums(0.0), sums(0.08), sums(0.3), few], dtype=float), draws=500)
+    assert out["verdict"].tolist() == ["CLOSED", "TOO SMALL", "LEAD", "UNRESOLVED"]
