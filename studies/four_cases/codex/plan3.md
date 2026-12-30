@@ -1,0 +1,7 @@
+# Round 3 blind plan
+
+My one rival is alignment of the last two confirmed swing highs and lows on the parent timeframe. At the first one-sided child close, label a break aligned if both pairs rose for an upside break or both fell for a downside break. Group the other structures together and require all four points to come from the parent's contract. Freeze the structure at the last minute close before parent open. A breakout that agrees with the direction of both sides of the structure has a stronger case for continuation than a breakout classified by whether it crossed a single level. Score both labels on both exits, adding 16 cells to the 104 declared cells in each discovery BH family.
+
+Use strict breaks, pool upside and downside after orienting returns, and keep case frequencies on the full signal sample. Use the preceding completed parent for case references, including the short 4h candle. A child missing its final print becomes known at the next observed minute's close. Use the parent range visible at that close. Fill at the next observed open before 15:10 CT in the same session and contract. For timed exits use the first observed open at or after the deadline, capped at the flatten time and bounded by the contract and session. Report two-sided day-clustered tests, with the day count equal to the largest dense day ID plus one.
+
+Recompute swings on four independently sign-mirrored 1m paths with the Round 2 coin construction. Judge a common continuation or fade using the frozen pass rule and report discovery BH separately.
