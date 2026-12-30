@@ -59,10 +59,11 @@ def events(cohort: str) -> pd.DataFrame:
 
 
 def fingerprint(cohort: str) -> str:
-    """Everything that can change a result: spec, model, this lab, the engine and its settings, the bars."""
+    """Everything that can change a result: spec, model, inputs, this lab, the engine and its settings, the bars."""
     files = [HERE / "hypotheses" / f"{cohort}.md", HERE / "models" / f"{cohort.lower()}.py", HERE / "lab.py",
              HERE / "grid.py", HERE / "stats.py",
              *(ROOT / "cltester" / f"{n}.py" for n in ("engine", "data", "config", "metrics"))]
+    files += sorted((HERE / "inputs").glob("*.csv"))
     files += [ROOT / "data" / "cl1" / f"year={y}.parquet" for y in range(2010, 2022)]
     return hashlib.sha256(b"".join(hashlib.sha256(p.read_bytes()).digest() for p in files)).hexdigest()[:16]
 

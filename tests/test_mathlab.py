@@ -7,8 +7,10 @@ import pytest
 from cltester.data import add_session
 from research.mathlab import lab
 from research.mathlab.grid import Grid, past, sess
-from research.mathlab.models.c01 import MODELS
+from research.mathlab.models import c01, c02
 from research.mathlab.stats import block_p, holm
+
+MODELS = {**c01.MODELS, **c02.MODELS}
 
 
 def make_bars(days):
@@ -26,7 +28,7 @@ def make_bars(days):
 
 @pytest.fixture(scope="module")
 def bars():
-    return make_bars(130)
+    return make_bars(270)
 
 
 def test_block_p_is_fair_without_edge_and_sees_a_real_one():

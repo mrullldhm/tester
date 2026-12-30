@@ -9,9 +9,9 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 |---|---|
 | Updated | 2026-12-30 |
 | Strategy found | **No** |
-| Trials used | 6 (C01, all rejected). Confirm looks used: 0. Validation looks used: 0 of 3 |
-| Now | C01 closed: 5 DEAD, 1 WEAK. Do not retune any of them |
-| **Next action** | Write `hypotheses/C02.md` from Codex's four drafts in `codex/C02/models.md`. Claude attacks them first (roles swap: Codex wrote them). The EIA model needs a real release calendar before it can be frozen |
+| Trials used | 9 (C01: 6, C02: 3; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
+| Now | C01 and C02 closed: 6 DEAD, 3 WEAK. Do not retune, flip or bundle any of them |
+| **Next action** | Design C03 around the target in "The two walls" (section 6): about 30-60 trades a year, 30 minutes to 2 hours, at least 7-9 gross ticks per trade. That points to **scheduled events and rare states**, not daily clock-time signals. First read the full oil papers (section 9) and collect event calendars (OPEC meetings, API report on Tuesday, FOMC, CPI); then Claude and Codex each draft, the other attacks |
 
 Steps for every cohort: spec, other agent's review, both codes written separately, `freeze`, `match`, `run discovery`,
 other agent recomputes profit and writes a post-mortem, update this file, owner commits.
@@ -46,7 +46,8 @@ Bars are local and paid (`docs/DATA.md`); without `data/cl1` only the documents 
 | `codex/Cnn/` | Codex's independent code, trade lists, review | Codex only, and Codex writes nowhere else |
 | `registry.csv`, `trials.csv` | freezes, looks, voids; one row per trial | **code only**, append only, never edited |
 | `results/` | tables and trade lists | code only |
-| `feasibility.py` | how much edge the Combine needs | Claude |
+| `inputs/` | public calendars used by models, with the script that builds them; part of the freeze | Claude |
+| `feasibility.py`, `cost_wall.py` | how much edge the Combine needs, and what costs take | Claude |
 
 No result may come from a notebook, a scratch script or a chat message. If it is not in `trials.csv`, it does not exist.
 
@@ -123,6 +124,23 @@ Pass rate by yearly Sharpe after costs and by daily P&L standard deviation:
 - To pass half the time you need a net Sharpe near 1.3 at $300/day or near 0.7 at $150/day.
 - Several small independent edges beat one big one: Sharpe grows with the square root of their number.
 
+### The two walls (`cost_wall.py`, discovery bars, size of moves only)
+
+Gross yearly Sharpe (before costs) one model needs to pass half of all Combines with 1 CL:
+
+| Hold | Usual swing | One trade a day | 50 trades a year |
+|---|---|---|---|
+| 13:00-13:30 | $352 | 2.6 | 1.2 |
+| 10:00-10:30 | $304 | 2.5 | 1.3 |
+| 12:00-13:30 | $490 | 2.8 | 1.3 |
+| 09:35-11:35 | $583 | 3.0 | 1.5 |
+| 08:30-13:30 | $945 | 4.1 | 2.0 |
+
+- Short holds lose to cost; long holds swing too much for a $2,000 loss limit, and 1 CL is the smallest allowed size.
+- **Trading daily needs Sharpe 2.5 or more whatever the hold. Trading about once a week halves that.**
+- In ticks: 1.3 at 50 trades a year and 90 minutes is about 9 gross ticks per trade. Best seen so far: H01 with 4.7.
+- Rough: smooth normal days, no stop, 2010-2017 price levels.
+
 ### Cohort results
 
 Discovery 2010-06..2017, in-sample, 1 CL, one version each. Numbers from `results/C01/discovery.csv`.
@@ -141,6 +159,17 @@ Discovery 2010-06..2017, in-sample, 1 CL, one version each. Numbers from `result
   repeatable is **not** shown.
 - H01 passes 46% of finished 1-CL Combine attempts while failing every quality gate. Overlapping attempts; not evidence.
 - Lesson for new models: aim well above 2.4 gross ticks per trade.
+
+C02, same period and rules (`results/C02/discovery.csv`). Both codes gave the same 940 trades; Codex recomputed profit: same.
+
+| Model | Trades | Owner-rule net per trade | Stressed net per trade | Years positive | p | Verdict |
+|---|---|---|---|---|---|---|
+| H09 follow extreme EIA move | 183 | +$42 | +$22 | 5/7 | 0.32 | WEAK: loses $3,369 without its 5 best days |
+| H10 momentum into settlement after a volatile day | 376 | +$33 | +$14 | 4/7 | 0.31 | WEAK: loses $5,075 without its 5 best days |
+| H11 fade the pre-settlement push | 381 | -$38 | -$58 | 0/7 | 1.00 | DEAD |
+
+- Following a move was gross positive in H01, H06, H08, H09, H10 but negative in H03, H04, H07. A pattern at best, picked
+  after the fact.
 
 ### Dead ends inherited from the rest of the repo (do not repeat)
 
@@ -166,6 +195,10 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Keep H02 and H05 in C01? | - | - | Codex's counts: 51 and 61 trades, gate is 120 | withdrawn before the freeze, no profit seen |
 | 2026-12-30 | Holm in confirm over passers or the whole cohort? | passers | all eight | statistics, not a test: passers were chosen on other data, so adjusting over those tested is valid | passers |
 | 2026-12-30 | Is choosing C02 because of C01's results free? | aim at larger moves | it is selection, charge for it | rule | discovery counts as exploration only; proof must come from confirm, where C02's level is 0.05/6 = 0.0083 |
+| 2026-12-30 | Keep Codex's overnight breakout in C02? | no, H08 renamed | yes (own draft) | count, limit set before at 70%: 91% same side as H08 | refused; Codex agreed |
+| 2026-12-30 | Flip H11, since fading lost? | no | no | arithmetic: at most +$10 per trade, sign chosen after seeing it | not run |
+| 2026-12-30 | Bundle the weak continuation models and spend a confirm look? | maybe, once | no | power: needs true Sharpe 1.74 for 80% power at C03's level; parts have -0.3 to 0.3 | rule stays; bundle is an idea for forward data only |
+| 2026-12-30 | Next step: passive entries on H10? | no | yes | arithmetic: with zero cost H10's Sharpe is about 0.46; 1.3 is needed | not worth it; see "The two walls" |
 
 ## 8. Idea queue (not yet tested)
 
@@ -173,13 +206,11 @@ Pick the next cohort from here. Add ideas any time; adding costs nothing, testin
 
 | Idea | Mechanism | Needs |
 |---|---|---|
-| **C02 drafts (4 models)** | see `codex/C02/models.md` | review, release calendar for the EIA one |
+| Event calendar models: OPEC, API (Tuesday 15:30 CT, after the flatten: next morning only), FOMC, CPI | large scheduled news, rare trades | calendars with real times |
+| Continuation bundle (H01, H06, H08, H09, H10, equal weight) | moves continue in US hours | forward data only; its parts were picked on discovery |
 | H02 low-volume reversal, H05 VWAP dislocation | withdrawn from C01: too few trades | a version that trades at least 120 times in discovery, justified without looking at profit |
-| EIA diffusion: follow the first 5 minutes after the report when they are extreme | large news is absorbed slowly | release calendar with real timestamps (Thursday in holiday weeks) |
 | Aggressive-flow proxy: volume-weighted sum of signed 1-minute returns, noon | concentrated flow persists | nothing |
-| Settlement pressure fade: 13:15-13:30 move, faded for 30 minutes | temporary execution pressure | placebo windows next to it |
 | Volatility forecast (HAR) as a sizing rule for any confirmed model | constant risk per day raises Sharpe | a confirmed model |
-| Gamma proxy: momentum into settlement only after high-volatility days | dealers hedge short gamma | nothing; options data would be better (paid) |
 | Lead-lag with products (RB, HO) or Brent | common shocks reach CL late | paid data, and owner approval: this repo is CL only |
 | Calendar-spread and roll-window pressure | index funds roll on known days | second contract month (paid) |
 | Hidden Markov or change-point regime as a filter | edges exist only in some regimes | a confirmed model; high overfitting risk |
@@ -198,5 +229,6 @@ pattern ideas renamed as math.
 | Zarattini, Aziz, Barbon 2024, "Beat the Market" (SPY) | noise-area breakout, 14 days, multiplier 1 | second-hand (indicator descriptions) |
 | Holmberg et al., opening-range breakout on US crude 1983-2011 | profitable, mostly in the last decade of the sample | second-hand |
 | [Bailey, Lopez de Prado 2014, Deflated Sharpe Ratio](https://papers.ssrn.com/abstract=2460551) | the best of many trials looks good by luck | search summary; the lab uses Holm and alpha spending instead |
+| [EIA weekly report archive](https://www.eia.gov/petroleum/supply/weekly/archive/) | release dates since 2011-08 | page parsed by `inputs/build_eia.py`; times checked against volume spikes |
 
 Depth still missing: full text of the oil papers (costs, sample, exact windows), and anything on TAS and settlement flow.
