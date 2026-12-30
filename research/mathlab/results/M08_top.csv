@@ -1,0 +1,61 @@
+family,group,base,switch,n,skill,low,high,verdict
+four conditions,europe 30m,session,vix high & month_gap low & stocks high & news high,1297,-0.10977873498545433,-0.24151971380951542,0.021962243838606746,UNRESOLVED
+four conditions,europe 30m,session,dollar low & month_gap low & stocks high & news high,1009,-0.1200565935577941,-0.2644621667490975,0.02434897963350932,UNRESOLVED
+extremes,europe 30m,last,clock both extremes,6607,-0.05560663648600876,-0.12386304265707102,0.012649769685053491,CLOSED
+three conditions,europe 30m,session,month_gap low & stocks high & news high,2411,-0.0927552381307595,-0.21382384667993398,0.02831337041841496,UNRESOLVED
+three conditions,europe 30m,session,slow_vol high & stocks high & news high,1389,-0.1089893472034977,-0.2523368871249939,0.03435819271799853,UNRESOLVED
+three conditions,us 2-4h,last,volume high & spread high & straight high,891,0.14233582950678578,-0.045125065056419,0.32979672406999055,UNRESOLVED
+four conditions,europe 30m,session,slow_vol high & month_gap low & stocks high & news high,1121,-0.11628564353146198,-0.270104617504079,0.03753333044115503,UNRESOLVED
+four conditions,europe 30m,session,ovx high & vix high & stocks high & news high,1032,-0.10687371646985948,-0.24868597366947753,0.03493854072975859,UNRESOLVED
+four conditions,europe 30m,session,volume low & slow_vol high & stocks high & news high,684,-0.15322423563182927,-0.3593968126899968,0.052948341426338225,UNRESOLVED
+extremes,europe 30m,last,clock highest 20%,3366,-0.0656756546519909,-0.1547540833645756,0.023402774060593795,CLOSED
+three conditions,asia 30m,last,straight high & clock high & vix low,2217,-0.0934683726748544,-0.2243977414062655,0.037460996056556714,UNRESOLVED
+three conditions,asia 2-4h,1d,straight low & ovx low & news high,312,0.2431551302133464,-0.10144148429954536,0.5877517447262381,UNRESOLVED
+three conditions,us 2-4h,1d,volume high & spread high & straight high,891,0.1286554847959325,-0.057770974213648185,0.3150819438055132,UNRESOLVED
+three conditions,asia 30m,last,straight high & slow_vol high & vix low,2232,-0.08056602597763571,-0.19746130821184282,0.03632925625657141,UNRESOLVED
+three conditions,europe 30m,last,slow_vol low & ovx high & dollar low,2105,-0.09404859508737404,-0.23097308574091313,0.042875895566165056,UNRESOLVED
+three conditions,us 2-4h,session,volume high & spread high & straight high,890,0.11906051266267803,-0.05494810291541885,0.2930691282407749,UNRESOLVED
+three conditions,us 2-4h,1d,range high & spread high & straight high,1129,0.12475601919782438,-0.0594593889299599,0.30897142732560867,UNRESOLVED
+extremes,europe 2-4h,session,spread middle 60%,3809,-0.06857340764626667,-0.17100703716038124,0.033860221867847914,UNRESOLVED
+four conditions,europe 30m,last,spread low & clock high & vix low & month_gap high,1304,-0.08439490560189712,-0.2106193173301948,0.04182950612640053,UNRESOLVED
+three conditions,europe 30m,session,ovx high & stocks high & news high,1598,-0.09688571293285922,-0.2424654973166211,0.048694071450902654,UNRESOLVED
+four conditions,europe 30m,session,straight high & slow_vol high & stocks high & news high,665,-0.15434028747937256,-0.38741337003768184,0.07873279507893668,UNRESOLVED
+extremes,us 30m,buy,clock both extremes,6839,-0.0394534247018466,-0.09912181454088456,0.020214965137191364,CLOSED
+four conditions,europe 30m,last,straight low & ovx high & dollar low & month_gap high,825,-0.14545396722493545,-0.3659172259537602,0.0750092915038893,UNRESOLVED
+four conditions,asia 30m,last,straight high & clock high & vix low & month_gap high,1210,-0.10535710634109882,-0.2655222016824785,0.05480798900028083,UNRESOLVED
+three conditions,asia 30m,1d,vix high & stocks high & news low,2853,0.06707815249067323,-0.03501464393146615,0.1691709489128126,UNRESOLVED
+four conditions,europe 30m,session,volume low & vix high & stocks high & news high,769,-0.12566165774381247,-0.31851459333308435,0.06719127784545942,UNRESOLVED
+four conditions,asia 30m,buy,spread high & slow_vol low & vix low & dollar high,871,0.08353281852071746,-0.04559007353184537,0.2126557105732803,UNRESOLVED
+three conditions,europe 30m,session,vix high & stocks high & news high,1483,-0.09251614020608566,-0.23585001992560078,0.05081773951342945,UNRESOLVED
+three conditions,us 30m,session,volume low & clock low & ovx high,2508,0.08234066355506452,-0.045385576942813574,0.2100669040529426,UNRESOLVED
+extremes,europe 2-4h,session,month_gap both extremes,2551,-0.08044814828398957,-0.20553380252698128,0.044637505959002136,UNRESOLVED
+four conditions,europe 30m,session,spread high & slow_vol high & stocks high & news high,991,-0.11835277636210907,-0.3024805115568372,0.06577495883261907,UNRESOLVED
+four conditions,europe 30m,session,volume low & month_gap low & stocks high & news high,1208,-0.10444231148968311,-0.26704814233858576,0.05816351935921957,UNRESOLVED
+three conditions,europe 30m,session,dollar low & stocks high & news high,1336,-0.10518462869273178,-0.2692152160122922,0.05884595862682866,UNRESOLVED
+four conditions,europe 30m,last,clock low & vix high & dollar low & stocks high,1083,-0.09644200625889492,-0.24752343394791282,0.05463942143012297,UNRESOLVED
+three conditions,europe 2-4h,last,spread high & straight low & ovx high,711,-0.14012579152537297,-0.3598148088342519,0.07956322578350597,UNRESOLVED
+four conditions,asia 30m,last,clock high & vix low & dollar low & month_gap high,1456,-0.08782465759396514,-0.22600197176431375,0.05035265657638348,UNRESOLVED
+extremes,europe 2-4h,session,month_gap lowest 20%,1277,-0.12280941501686347,-0.3163384081052078,0.07071957807148087,UNRESOLVED
+four conditions,europe 30m,last,slow_vol low & ovx high & dollar low & month_gap high,882,-0.12352819464746909,-0.3183910454974853,0.07133465620254717,UNRESOLVED
+extremes,us 30m,buy,clock highest 20%,3363,-0.05650788368514584,-0.1458757058475152,0.032859938477223516,CLOSED
+order of events,us 30m,buy,"same as 1 before, against as 2 before, range grew, before that grew",811,-0.08981585791711756,-0.2322938997619618,0.05266218392772666,UNRESOLVED
+four conditions,europe 30m,session,spread high & straight high & slow_vol low & month_gap high,783,-0.1029086414171424,-0.2664172356335478,0.06059995279926303,UNRESOLVED
+order of events,europe 30m,last,"same as 1 before, same as 2 before, range shrank, before that grew",1336,-0.06725898820547056,-0.174193503314359,0.039675526903417885,UNRESOLVED
+three conditions,asia 2-4h,1d,range low & ovx low & news high,314,0.23039477007071774,-0.1370278178490466,0.5978173579904821,UNRESOLVED
+four conditions,europe 30m,last,slow_vol low & clock high & ovx high & dollar low,884,-0.14330173405955254,-0.37197387984135466,0.08537041172224957,UNRESOLVED
+four conditions,asia 30m,last,straight high & slow_vol high & vix low & news low,1502,-0.07876410860089264,-0.20454147534899308,0.047013258147207804,UNRESOLVED
+four conditions,asia 30m,last,straight high & clock high & vix low & dollar low,1366,-0.10652667465502808,-0.2770064968814155,0.06395314757135934,UNRESOLVED
+four conditions,us 30m,session,volume low & ovx high & dollar high & news low,1957,0.06245029070790519,-0.03828876478683665,0.16318934620264702,UNRESOLVED
+extremes,europe 30m,last,range middle 60%,11932,-0.029982817769449246,-0.07861373842537986,0.018648102886481364,CLOSED
+four conditions,europe 30m,session,ovx high & month_gap low & stocks high & news high,1410,-0.09511492788917159,-0.24940250118088825,0.05917264540254508,UNRESOLVED
+three conditions,europe 30m,session,range low & spread high & month_gap high,1920,-0.07071443114639761,-0.18555820172701987,0.04412933943422463,UNRESOLVED
+three conditions,europe 30m,session,vix low & dollar low & stocks high,2921,-0.06443265867428967,-0.16938174222845015,0.0405164248798708,UNRESOLVED
+four conditions,asia 30m,last,straight high & slow_vol high & vix high & month_gap low,1145,0.09089822261260697,-0.05744242679875913,0.23923887202397306,UNRESOLVED
+four conditions,asia 30m,last,straight high & slow_vol high & clock high & vix low,1112,-0.11916480344029512,-0.3136966998251688,0.07536709294457855,UNRESOLVED
+four conditions,asia 30m,1d,vix high & month_gap low & stocks high & news low,2511,0.07275533983048806,-0.04606669024384456,0.19157736990482066,UNRESOLVED
+four conditions,us 30m,last,range high & spread high & clock low & ovx low,1280,0.11572483399192905,-0.074005356527984,0.3054550245118421,UNRESOLVED
+three conditions,europe 30m,last,ovx high & dollar low & month_gap high,1729,-0.07071928657700846,-0.18683573993213204,0.04539716677811512,UNRESOLVED
+four conditions,europe 30m,last,spread low & slow_vol low & ovx high & dollar low,1389,-0.10708075398305164,-0.2834228737252368,0.06926136575913347,UNRESOLVED
+four conditions,asia 30m,1d,ovx high & vix high & stocks high & news low,2008,0.06572202319919501,-0.04261819931255845,0.17406224571094847,UNRESOLVED
+extremes,us 2-4h,session,straight highest 20%,1357,0.08462319169706116,-0.05498192845565476,0.2242283118497771,UNRESOLVED
+three conditions,europe 2-4h,last,straight low & ovx high & stocks high,792,-0.12628346168383237,-0.3349137476290155,0.08234682426135076,UNRESOLVED

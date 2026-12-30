@@ -13,7 +13,7 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Now | **Strategy tests are stopped by the owner (2026-12-30)** and blocked in code. Phase: understand, then measure, then build. C01-C05 stay closed |
 | Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
 | Read next | `diagnosis/D01.md`: why 16 models failed |
-| Last result | M06 and M07, the owner's question about dynamic models: CLOSED. No slow regimes; no single or paired condition out of twelve, price or outside, day or night, 30 minutes to 4 hours, tells when to follow and when to fade (`measurements/M07_result.md`) |
+| Last result | M06-M08, the owner's question about dynamic models. No LEAD anywhere: single, paired, triple and fourfold conditions, extremes, order of events, slow and hidden regimes. Settled for most half-hour questions; deep combinations and 2-4 hours stay undecided for lack of data (`measurements/M07_result.md`, `M08_result.md`). 2010-2017 is spent for this subject |
 | **Next action** | Owner decides: (a) buyer/seller side of trades, about $63 for 09:30-10:30 CT 2010-06..2017, one frozen measurement of direction beyond price (Codex's ruling; Claude agrees, low odds); (b) account terms: pass goal, budget for attempts; (c) pause |
 
 ## 2. Mission
@@ -131,6 +131,7 @@ measurement has reached it, so no strategy can run now. The same mechanism may n
 | M05 done | The same outside US hours, plus drift by clock hour? | `measurements/M05.md` | **INCONCLUSIVE**: 64 of 87 night cells CLOSED, 23 UNRESOLVED, 0 PROVEN. By the rule set in advance the subject is closed |
 | M06 done | Does what paid in the last 5, 20 or 60 days pay tomorrow, so that a model could adapt to regimes? | `measurements/M06.md` | **CLOSED**: links -0.04 to 0.00, upper end 0.07; regimes that matter would give 0.28 or more |
 | M07 done | Combined conditions, 2-4 hour moves, nights, outside regimes, all in one look | `measurements/M07.md` | **CLOSED**: 1,446 numbers, largest skill 0.05, none away from zero |
+| M08 done | Three and four conditions, extremes, order of events, hidden regimes, plain buy or sell under conditions | `measurements/M08.md` | **INCONCLUSIVE**, no LEAD: 140,376 numbers, the best is what luck gives in so wide a search |
 | M04 closed | Does the surprise in the oil report predict the move after a feasible entry? | `measurements/M04_audit.md` | **not measured**: forecasts failed the audit; may reopen only with time-stamped forecasts made after the API report |
 
 Specs in `measurements/`, runner `measure.py`. Codex codes every measurement separately and results stay hidden until both agree.
@@ -148,7 +149,7 @@ Every ruler must first be run on data whose link is broken by shifts of whole da
 | A better rule on CL's own past moves can be found by trying more | **given up** | D01, M01, M02, M03, M05 | no more own-price direction work on 2010-2017 |
 | Nights reverse and US hours continue the move since 17:00 | idea only, seen after the look | M05: 12 cells, none away from zero | only the owner may revive it, on unused data |
 | Our ruler is sound | repaired in M05: 6.7% false alarms on shifted data | leave-one-year-out made a false lead (D02) | run every ruler on shifted data first |
-| The edge exists but moves from regime to regime | damaged | M01, M02, M06, M07: twelve states, 66 pairs, slow regimes; three sessions, 30 minutes to 4 hours | no switching, hidden-regime, tree or neural model on the same inputs and years; not excluded by logic, but the budget is spent |
+| The edge exists but moves from regime to regime, or needs several conditions at once | damaged for half-hour moves; undecided for 2-4 hours | M01, M02, M06, M07, M08 | no more depth on these years: each condition halves the rows, slow states give only a handful of episodes |
 | Information from outside the price carries skill | damaged as a **switch** (M07: volatility indexes, dollar, month gap, stocks, news days); open as a direct signal | M04 stopped at the data audit | trade side is the next candidate |
 | The oil surprise is result minus public forecast | damaged | the poll is older than Tuesday's API report | needs a forecast made after it |
 | Range is predictable | supported | r = 0.5 | useful only for cost, risk, or as a state |
@@ -355,6 +356,8 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Cover the gaps one by one, or not at all? | one joint look | reopens a closed subject | owner's order | M07, one error budget |
 | 2026-12-30 | First M07 design (ridge with all combinations) | built it | - | ruler test: planted 0.25 read as 0.05 | thrown away before the look |
 | 2026-12-30 | "No pair at 0.06, so richer models are pointless" | said it | does not follow | logic: effects can cancel inside a median split | withdrawn; not run for budget reasons |
+| 2026-12-30 | Three or more conditions, extremes, order, hidden regimes? | advised against | budget spent | owner's order | M08, one joint look, no LEAD |
+| 2026-12-30 | "Such a rule could never pass a Combine in time" | said it | not measured | Codex's review | withdrawn |
 
 ## 8. Idea queue (not yet tested)
 

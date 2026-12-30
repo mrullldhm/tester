@@ -35,3 +35,6 @@ research/mathlab/codex/C*/*_H*.csv
 
 # paid Databento data of the math-model line
 data/mathlab/
+
+# large rebuilt tables of the math-model line
+research/mathlab/codex/*/*.parquet

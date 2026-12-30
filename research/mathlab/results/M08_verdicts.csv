@@ -1,0 +1,34 @@
+family,group,CLOSED,TOO FEW,UNRESOLVED
+"buy, one or two",asia 2-4h,23,1,264
+"buy, one or two",asia 30m,286,2,0
+"buy, one or two",europe 2-4h,140,0,148
+"buy, one or two",europe 30m,287,1,0
+"buy, one or two",us 2-4h,146,1,141
+"buy, one or two",us 30m,287,1,0
+extremes,asia 2-4h,50,28,114
+extremes,asia 30m,176,16,0
+extremes,europe 2-4h,85,24,83
+extremes,europe 30m,180,12,0
+extremes,us 2-4h,91,24,77
+extremes,us 30m,178,12,2
+four conditions,asia 30m,1183,2064,28433
+four conditions,europe 30m,2346,1480,27854
+four conditions,us 30m,1540,1456,28684
+hidden regime,asia 2-4h,2,0,2
+hidden regime,asia 30m,4,0,0
+hidden regime,europe 2-4h,2,0,2
+hidden regime,europe 30m,4,0,0
+hidden regime,us 2-4h,3,0,1
+hidden regime,us 30m,4,0,0
+order of events,asia 2-4h,0,32,0
+order of events,asia 30m,4,0,28
+order of events,europe 2-4h,0,8,24
+order of events,europe 30m,13,0,19
+order of events,us 2-4h,0,8,24
+order of events,us 30m,16,0,16
+three conditions,asia 2-4h,0,298,6742
+three conditions,asia 30m,3221,180,3639
+three conditions,europe 2-4h,5,97,6938
+three conditions,europe 30m,3812,120,3108
+three conditions,us 2-4h,0,124,6916
+three conditions,us 30m,3559,116,3365

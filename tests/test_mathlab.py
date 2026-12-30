@@ -5,7 +5,16 @@ import pandas as pd
 import pytest
 
 from cltester.data import add_session
-from research.mathlab import extra, lab, measure, measure_joint, measure_map, measure_night, measure_regime
+from research.mathlab import (
+    extra,
+    lab,
+    measure,
+    measure_deep,
+    measure_joint,
+    measure_map,
+    measure_night,
+    measure_regime,
+)
 from research.mathlab.grid import Grid, past, sess
 from research.mathlab.inputs.buy import gaps
 from research.mathlab.models import c01, c02, c03, c04
@@ -363,3 +372,42 @@ def test_joint_verdicts(monkeypatch, tmp_path):
     few[:, 200:] = 0
     out = measure_joint.measure(labels, np.array([sums(0.0), sums(0.08), sums(0.3), few], dtype=float), draws=500)
     assert out["verdict"].tolist() == ["CLOSED", "TOO SMALL", "LEAD", "UNRESOLVED"]
+
+
+def test_hidden_regime_model_finds_regimes_and_uses_only_earlier_days(monkeypatch):
+    monkeypatch.setattr(measure_deep, "ITERATIONS", 15)
+    rng = np.random.default_rng(9)
+    days = 1100
+    years = 2010 + np.arange(days) // 250  # 2010 to 2014
+    regime = np.where(np.arange(days) // 40 % 2 == 0, 1, -1)
+    a = np.column_stack([0.8 * regime + rng.normal(size=days), rng.normal(size=days)])
+    a[rng.random(days) < 0.03] = np.nan
+    b = a.copy()
+    b[1000:] *= -5
+    e = measure_deep.hidden(np.array([a, b]), years, 2)
+    scored = years >= 2013
+    assert np.isnan(e[:, ~scored]).all() and (np.sign(e[0][scored]) == regime[scored]).mean() > 0.8
+    assert np.allclose(e[0][750:1001], e[1][750:1001]) and not np.allclose(e[0][1001:], e[1][1001:])
+
+
+def test_corner_sums_count_the_named_corner(bars):
+    n = 5000
+    rng = np.random.default_rng(10)
+    t = pd.DataFrame(rng.normal(size=(n, 15)), columns=["last", "session", "1d", *measure_deep.STATES])
+    t["day"], t["Y"] = np.arange(n) % 1000, rng.normal(size=n)
+    r = measure_deep.Rows(t, np.full(n, -1), 1000)
+    m = measure_deep.corners(r, t["Y"].to_numpy(), 3, ("last", "buy"))
+    i = measure_deep.corner_names(3).index("range high & ovx low & news high")
+    k = (t["range"] > t["range"].median()) & ~(t["ovx"] > t["ovx"].median()) & (t["news"] > t["news"].median())
+    assert m["buy"][i].sum(axis=1)[:2] == pytest.approx([k.sum(), t["Y"][k].sum()])
+    assert m["last"][i].sum(axis=1)[1] == pytest.approx((np.sign(t["last"]) * t["Y"])[k].sum())
+
+
+def test_order_pattern_names_match_their_codes(bars):
+    g = Grid(bars)
+    codes = measure_deep.patterns(g, "us", 30).reshape(-1, len(g.days))
+    day, clock = bars[bars["trading_day"] == g.days[50]], lambda t: t.strftime("%H:%M")
+    c = day.set_index(day["ct"].map(clock))["close"]
+    m = [c["09:59"] - c["09:29"], c["09:29"] - c["08:59"], c["08:59"] - c["08:29"]]
+    code = codes[3, 50]  # the window that starts at 10:00
+    assert (code & 1 == 1) == (m[0] * m[1] > 0) and (code & 2 == 2) == (m[0] * m[2] > 0)
