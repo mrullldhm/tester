@@ -7,6 +7,7 @@ import pytest
 from cltester.data import add_session
 from research.mathlab import extra, lab
 from research.mathlab.grid import Grid, past, sess
+from research.mathlab.inputs.buy import gaps
 from research.mathlab.models import c01, c02, c03, c04
 from research.mathlab.stats import block_p, holm
 
@@ -195,3 +196,26 @@ def test_extra_data_lines_up_and_stops_at_the_last_bar(bars, tmp_path, monkeypat
     assert np.isfinite(quote["bid"][seen]).sum() == 1998 and np.isnan(quote["bid"][~seen]).all()
     assert (quote["bid"][seen] == g.close[seen])[~np.isin(g.pos[seen], [10, 11])].all()
     assert np.isfinite(after).sum() == 1999 and np.nanmax(np.abs(after - g.close - 50)) == 0
+
+
+def test_missing_pieces_are_found_and_nothing_is_bought_twice():
+    have = [("2011-01-01", "2011-04-01"), ("2011-04-01", "2011-05-10")]
+    assert gaps(have, "2010-12-01", "2011-08-01") == [
+        ("2010-12-01", "2011-01-01"), ("2011-05-10", "2011-07-01"), ("2011-07-01", "2011-08-01")]
+    assert gaps(have, "2011-01-01", "2011-05-10") == []
+
+
+@pytest.mark.parametrize("spec, verdict, opens", [
+    ("no measurement", "MATERIAL", False), ("Measurement: M01", "INCONCLUSIVE", False),
+    ("Measurement: M02", "MATERIAL", False), ("Measurement: M01", "MATERIAL", True)])
+def test_no_strategy_without_a_material_measurement(tmp_path, monkeypatch, spec, verdict, opens):
+    (tmp_path / "hypotheses").mkdir()
+    (tmp_path / "hypotheses" / "C06.md").write_text(f"# C06\n\n{spec}\n")
+    (tmp_path / "measurements.csv").write_text(f"id,utc,sha,verdict\nM01,x,y,{verdict}\n")
+    monkeypatch.setattr(lab, "HERE", tmp_path)
+    monkeypatch.setattr(lab, "MEASURED", tmp_path / "measurements.csv")
+    if opens:
+        lab.need_measurement("C06")
+    else:
+        with pytest.raises(SystemExit, match="blocked"):
+            lab.need_measurement("C06")

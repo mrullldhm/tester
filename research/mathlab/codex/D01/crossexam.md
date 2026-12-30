@@ -1,0 +1,25 @@
+# D01 cross-examination
+
+**T1 — AMEND.** With IID trades, fixed cost (c), gross RMS (R) and skill (s), annual Sharpe is `sqrt(N) * (s - c/R) / sqrt(1 - s²)`, since gross variance is (R²(1-s²)). Serial dependence changes the denominator again. The Gaussian grid bottoms at .1599. Resampled shapes require .1484–.2227, mean .1712, conditional on completed attempts. Resampling days breaks serial clustering, and the synthetic mean shift also changes intratrade adverse marks. These are scenario estimates. Mean observed skill is .0205. H01's .1234 ± .0712 needs a 1.23× increase to reach its shape requirement, a gap of .41 SE. Neither a universal floor nor the claim that every idea needed 3–8× follows. [Skill](../../results/D01/skill.csv) · [Wall](../../results/D01/wall_check.csv)
+
+**T2 — ACCEPT for the full-cost, 50% grid.** At 250 trades/year the floors for 15/25/40/90-tick RMS are .202/.164/.165/.251. Cost/RMS falls from .160 to .027 across the endpoints while the implied Gaussian daily dollar SD rises sixfold. The $2,000 trailing boundary penalizes the larger excursions at one contract. The sweet spot belongs to the assumed account, frequency grid and path model. [Grid](../../results/D01/skill_needed.csv)
+
+**T3 — AMEND.** Daily range persistence is .531. Adjacent 30-minute absolute-return correlation is .110 and signed correlation is .012 over 20,504 pairs. .007 is an IID approximation. If price is a martingale in the trader's filtration, every bounded predictable position satisfies `E[qₜ ΔPₜ₊₁] = E[qₜ E(ΔPₜ₊₁ | Fₜ)] = 0`. Setting positions to zero after a bounded stop preserves that result. Zero pooled correlation can coexist with continuation in one observable range state and equal reversal in another. Withdraw standalone range exposure as a missing payoff **within one outright**. Point 9 survives for a different instrument set. Within scope, range may also condition directional response, an empirical question. [Predictability](../../results/D01/predictable.csv)
+
+**T4 — ACCEPT descriptively.** Across 9,952 fills, +1.091 ± .561 ticks, clustered by day and weighted by fills. The pointwise 95% interval is approximately [−.01, 2.19]; subtracting 2.404 gives mean −1.313. Shared dates and adaptive model selection limit inference about repeatable edge.
+
+**T5 — AMEND.** H04/H03 five-minute signed marks are −3.28 ± .77 and −1.88 ± .80 ticks. First-minute marks were +.22/+1.54. The giveback is friction-sized and measures post-fill price movement. A causal cost of entering there requires a counterfactual. [Paths](../../results/D01/paths.csv)
+
+**T6 — AMEND.** Single-model 80%-power detectable gross effects span .8–11.3 ticks. H07's upper gross bound of .91 already excludes 2.404 under the stated pointwise calculation. Conversely, .017 is the IID correlation MDE at 20,504 pairs, with shared blocks and serial dependence reducing effective precision. Minute-level response precision does not establish precision for a stopped payoff. DEAD can reject a specification while leaving its mechanism unresolved. [Power](../../results/D01/power.csv) · [Edge](../../results/D01/edge.csv)
+
+**T7 — AMEND.** At 250/year the grid gives .162 → .126 → .068 as cost falls 2.4 → 1.4 → .4, and .098 at 35% with full cost. For equal mean/variance payoff streams with pairwise correlation `ρ`, Sharpe scales by `sqrt(K / (1 + (K−1)ρ))`. The independent case gives √K for Sharpe. Gross RMS skill saturates, and one-contract implementation can change costs and exposure. [Levers](../../results/D01/skill_floor.csv)
+
+## Next phase
+
+**(a)** Both diagnoses risk treating weak unconditional signed autocorrelation as an information ceiling. A near-zero average can conceal opposite conditional responses.
+
+**(b)** Measure whether prior range changes signed response. Preregister D01's fixed adjacent 30-minute blocks through 2017, splitting prior block range at its same-clock trailing 20-session mean. Estimate next-block return in ticks times prior return sign in both strata and their difference, with simultaneous 95% intervals from resampling contiguous 20-session blocks. Require half-width ≤1 tick for all three intervals. At that precision, both responses inside ±2.4 ticks retire the mechanism at the friction benchmark, even if the contrast is real. A contrast excluding zero and a response interval wholly beyond ±2.4 support a material conditional effect and end unconditional pooling. All other results leave material range conditioning unresolved. Stop refining the split on this sample in every case.
+
+**(c)** Require a frozen measurement ID with estimand, sample, precision target and decision bounds. While strategy tests are paused, the runner must reject all strategy runs. After reopening, require a linked measurement result clearing the preregistered materiality bound at target precision before strategy registration, and reject revised measurement specs for the same mechanism/sample. Record unresolved results as INCONCLUSIVE.
+
+Audit used saved pre-2018 outputs. Simulated pass rates were taken from the CSVs.

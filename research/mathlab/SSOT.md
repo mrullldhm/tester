@@ -9,18 +9,23 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 |---|---|
 | Updated | 2026-12-30 |
 | Strategy found | **No** |
-| Trials used | 15 (C01: 6, C02: 3, C03: 5, C04: 1; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
-| Now | C01-C04 closed: 11 DEAD, 4 WEAK. **Price/volume-only research on 1-minute front-month bars is ended** (rule declared before C04) |
-| Data bought 2026-12-30 | about $11 (owner's yes): minute quotes and second-month bars, 2010-06..2017, in `data/mathlab/` (local, not committed) |
-| **Next action** | 1. If `data/mathlab/` has no `CL.v.0_bbo-1m_2010-11-15_2018-01-01.parquet`: run `.venv/bin/python -m research.mathlab.inputs.buy CL.v.0 bbo-1m 2010-11-15 2018-01-01 --max-usd 0` (fetches the paid order, never buys again; order files expire 30 days after 2026-12-30). 2. Report the real spread by clock time and year. 3. Size the depth-imbalance draft (counts and unsigned moves only), then write C05 |
-
-Steps for every cohort: spec, other agent's review, both codes written separately, `freeze`, `match`, `run discovery`,
-other agent recomputes profit and writes a post-mortem, update this file, owner commits.
+| Trials used | 16 (C01: 6, C02: 3, C03: 5, C04: 1, C05: 1; none passed). Confirm looks used: 0. Validation looks used: 0 of 3 |
+| Now | **Strategy tests are stopped by the owner (2026-12-30)** and blocked in code. Phase: understand, then measure, then build. C01-C05 stay closed |
+| Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
+| Read next | `diagnosis/D01.md`: why 16 models failed |
+| **Next action** | Measurement M01 (section 5a), after the owner's yes: does CL trend in one volatility state and reverse in another? No trades, no profit |
 
 ## 2. Mission
 
 Find a **math-model** intraday CL strategy (a formula on price, volume and time; not chart patterns) that passes the
 Topstep 50K Combine consistently and keeps passing on data it was not built on.
+
+This is a long pursuit across many sessions, not a queue of backtests. The product of a session is a **belief confirmed, damaged or
+sharpened**; a tested strategy is only the last step. After every failure answer three questions here before anything new:
+
+1. Why did it fail, mathematically or structurally? ("Sharpe was negative" is not an answer.)
+2. Which belief did that disprove?
+3. How is the next step structurally different because of it?
 
 "Never accept a weak result" and "never stop at a dead end" mean: write a new cohort with a new mechanism. They never
 mean retuning a failed model, moving a gate, or taking a second look at used data. "No strategy found yet" is a valid,
@@ -47,6 +52,8 @@ Bars are local and paid (`docs/DATA.md`); without `data/cl1` only the documents 
 | `codex/Cnn/` | Codex's independent code, trade lists, review | Codex only, and Codex writes nowhere else |
 | `registry.csv`, `trials.csv` | freezes, looks, voids; one row per trial | **code only**, append only, never edited |
 | `results/` | tables and trade lists | code only |
+| `diagnosis/` | why things failed: D01 and its code | Claude; Codex's part in `codex/D01/` |
+| `measurements.csv` | verdicts of measurements; opens or blocks strategies | code only (runner comes with M01) |
 | `inputs/` | public calendars with the scripts that build them (part of the freeze); `buy.py` buys Databento files with a price cap | Claude |
 | `extra.py` | second-month bars and minute quotes on the grid; a cohort that uses it sets `EXTRA = True` | Claude |
 | `feasibility.py`, `cost_wall.py` | how much edge the Combine needs, and what costs take | Claude |
@@ -101,10 +108,35 @@ luck; only forward data is proof. Published papers also overlap these years.
 
 ### Path to a strategy
 
-1. Cohort frozen, discovery, Codex match, confirm. Judged on **edge** at 1 CL.
-2. Portfolio of confirmed models, sizing frozen. Judged on the **Combine**: pass rate at least 50% and clearly above a
-   zero-edge account with the same daily volatility; cost per pass at most $500.
-3. Owner opens validation, then holdout, then paper trading.
+1. **Belief.** Write what must be true about CL for an idea to work (section 5b).
+2. **Measurement.** Measure that quantity on all minutes, not on a few hundred trades. Fix before looking: the quantity, sample, precision
+   and what each outcome means. Outcomes: MATERIAL, IMMATERIAL (precise and too small) or INCONCLUSIVE (not precise enough).
+3. **Arithmetic.** Compare the measured skill with the wall (`diagnosis/D01.md`). If it cannot clear it, no strategy is written.
+4. **Strategy.** Only then a cohort: frozen, coded twice, matched, discovery, confirm.
+5. Portfolio, then the owner opens validation, holdout, paper trading.
+
+`lab freeze` refuses any new cohort whose spec does not name a measurement with verdict MATERIAL in `measurements.csv`. The file is
+empty, so no strategy can run now. The same mechanism may not be measured again on the same sample with a changed definition.
+
+## 5a. Measurements
+
+| Id | Question | Quantity and precision | What each outcome changes |
+|---|---|---|---|
+| M01 (proposed by Codex, not run) | Does direction behave differently after a wide than after a narrow half hour? An average near zero can hide two opposite effects | next 30-minute move times the sign of the last one, in ticks, for blocks whose range is above or below its usual size at that clock time; plus the difference. 95% intervals no wider than +/- 1 tick, blocks of 20 days | both inside +/- 2.4 ticks: momentum and reversal at this horizon are retired, whatever the filter. One wholly beyond 2.4: a conditional effect worth a strategy. Otherwise: inconclusive, and the split may not be refined on this sample |
+
+## 5b. Beliefs
+
+| Belief | Status | Evidence | Consequence |
+|---|---|---|---|
+| The account decides the needed skill before any rule does | supported | needs 0.15-0.22 at 1 CL and full cost, two methods | check the wall first |
+| CL direction is close to unpredictable on average at 30 minutes | supported | r = 0.012, 20,504 pairs | stop unconditional momentum and fade rules |
+| Direction may depend on the volatility state | **open, most dangerous unknown** | never measured | M01 |
+| Range is predictable | supported | r = 0.5 | useful only for cost, risk, or as a state |
+| Predicting range alone can pay | disproved for one outright future | optional stopping | no "trade the volatility" models without options |
+| Published intraday effects survive costs | damaged | H06, H07, H08, H09 | read costs in the paper first |
+| Chasing a finished move is free | damaged | H04 -3.3, H03 -1.9 ticks in 5 minutes | separate the move before from the response after |
+| Our proxies measure what their names say | unproven | never checked | validate a proxy before using it |
+| Failures share a bad regime | not supported | results almost unrelated, no state stands out | regime filters are not the cure |
 
 ## 6. What we know
 
@@ -120,7 +152,8 @@ Pass rate by yearly Sharpe after costs and by daily P&L standard deviation:
 | 2.0 | 87% | 64% | 49% | 41% |
 | 3.0 | 97% | 79% | 62% | 49% |
 
-- **An account with no edge passes about 25% of the time**, at $220-$540 per pass from $300/day up. So a low cost
+- **An account with no edge and no costs passes about 25% of the time**, at $220-$540 per pass from $300/day up. With our costs it
+  is about 14% (D01). So a low cost
   per pass proves nothing, and the old gate "at most $500 per pass" can be met by luck.
 - Trading smaller raises the pass rate but takes longer (median about 130 trading days at $150/day, 38 at $300).
 - To pass half the time you need a net Sharpe near 1.3 at $300/day or near 0.7 at $150/day.
@@ -183,9 +216,8 @@ C03, same period and rules (`results/C03/discovery.csv`). Both codes gave the sa
 | H15 unwind before the EIA report | 384 | -$3 | -$23 | 1/7 | 0.90 | DEAD |
 | H16 opening impact asymmetry | 396 | -$14 | -$36 | 2/7 | 0.93 | DEAD |
 
-- All 4 WEAK models follow a big move, and all 4 lose money without their 5 best days. If every model had a coin-flip
-  chance of a positive net, at least 4 of 14 would be positive 97% of the time (Codex; assumes independent models). So the
-  WEAK list is no evidence of an edge.
+- All 4 WEAK models follow a big move, and all 4 lose money without their 5 best days. (An earlier "97% by luck" argument is
+  withdrawn, see D01.)
 
 C04, walk-forward: 2013-2017 scored, each year predicted from earlier years (`results/C04/discovery.csv`). Both codes gave the
 same 757 trades; Codex recomputed profit: same.
@@ -210,7 +242,7 @@ true Sharpe of 0.5 more often than not. What is shown: the tried ideas cannot pa
 | Second-month 1-minute bars, `CL.v.1` | $7.42 | $4.50 | the spread between months: is a move supply news or noise? |
 | Settlement and open interest, `statistics` | $0.04 | $0.03 | daily positioning, coarse |
 | Best bid/ask each second, `bbo-1s` | $120.05 | $80.76 | finer imbalance (Codex's first choice, for a 36-minute window; window not quoted) |
-| Trades with buyer/seller side | $391.66 | $224.17 | real aggressive flow |
+| Trades with buyer/seller side | $391.66; only 09:30-10:30 CT each day: about $63, +/- $12 (estimated from 61 sample days) | $224.17 | real aggressive flow |
 | Full order book by order, `mbo` | $45.49 (from 2017-05 only) | $357.58 | queues |
 
 Bought: the first two rows, discovery years only. The first two streams broke; the part received was kept and only the rest was
@@ -229,7 +261,24 @@ C05 drafts refused on counts:
 | Front move confirmed by the gap, followed (Claude) | 354 | same side as dead H08 on 83% of days, limit 70% |
 | Front move not confirmed by the gap, faded (Claude) | 124 | needs 12 gross ticks to be detectable |
 
-Still open: persistent bid/ask size imbalance (Codex), `codex/C05/drafts.md`.
+The fourth draft, size imbalance, became H18.
+
+C05, displayed size, same period and rules (`results/C05/discovery.csv`). Both codes gave the same 385 trades; Codex recomputed
+profit: same.
+
+| Model | Trades | Owner-rule net per trade | Stressed net per trade | Years positive | p | Verdict |
+|---|---|---|---|---|---|---|
+| H18 follow the side with more resting size, 10:00-10:30 | 385 | +$9 | -$11 | 4/7 | 0.70 | DEAD |
+
+**The real spread** (`results/spread_by_year.csv`), average ticks, 09:30-13:30 CT:
+
+| 2010 | 2011 | 2012 | 2013 | 2014 | 2015 | 2016 | 2017 |
+|---|---|---|---|---|---|---|---|
+| 1.46 | 2.62 | 2.59 | 1.57 | 2.01 | 1.32 | 1.06 | 1.03 |
+
+A market round trip costs one spread. So the 2-tick stress was fair on average, lenient in 2011-2012 and strict by about one tick
+in 2016-2017. It stays: changing it now would be a softer gate after 16 failures. A change needs the owner's yes, execution data
+only, and a new cohort.
 
 ### Dead ends inherited from the rest of the repo (do not repeat)
 
@@ -269,15 +318,18 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Which data first? | minute quotes and second month | one-second quotes | price: $11 against $120 for the same years, and minute quotes already show spread and imbalance | cheap set first; owner decides |
 | 2026-12-30 | Do real quotes replace the cost stress? | no | no, add a check at most | rule: no softer gate after 15 failures | the $24.04 stress stays; the real spread is reported next to it |
 | 2026-12-30 | Next-month lead model? | gap moves too little | ranked first | size and count: 1-3 ticks per half hour, 80 signals | refused |
+| 2026-12-30 | Quote order stuck for over 2 hours | wait | - | owner chose to stream it again for about $3.38 more | done in quarterly pieces, at most $3.65. The paid order `GLBX-20261230-4UGULBJQU7` is the same data: ignore it |
+| 2026-12-30 | Softer cost stress, since the spread fell to 1 tick by 2016? | no | no | rule | stays, see "The real spread" |
+| 2026-12-30 | Go on after 16 trials? | pause testing on owned data | pause | record: 0 of 16; no untested mechanism fits the owned data | paused; owner decides |
+| 2026-12-30 | Owner: stop the test-and-discard loop, diagnose | right | right | - | tests stopped and blocked; D01 written; six claims withdrawn or amended, see D01 section 6 |
 
 ## 8. Idea queue (not yet tested)
 
-Pick the next cohort from here. Add ideas any time; adding costs nothing, testing costs a trial.
+Ideas are not next tests. Each one must first become a belief (5b) and a measurement (5a).
 
 | Idea | Mechanism | Needs |
 |---|---|---|
 | OPEC meetings, FOMC | large scheduled news | too few events for the 120-trade gate (FOMC 8 a year); payroll and CPI were refused, see section 7 |
-| Bid/ask size imbalance (C05) | resting orders are invisible in price bars | the quote file, see section 1 |
 | Continuation bundle (H01, H06, H08, H09, H10, equal weight) | moves continue in US hours | forward data only; its parts were picked on discovery |
 | H02 low-volume reversal, H05 VWAP dislocation | withdrawn from C01: too few trades | a version that trades at least 120 times in discovery, justified without looking at profit |
 | Aggressive flow at noon | concentrated flow persists | trades with side (paid); the minute-bar version falls under the stop rule |

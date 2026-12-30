@@ -1,0 +1,2 @@
+id,owner_fill_net,owner_fill_per_trade,trades,net,per_trade,pf,sharpe,years,net_less_best5,p,other_gates,combine_pass_1cl,p_holm,verdict
+H18,3655,9.49,384,-4041,-10.52,0.923,-0.204,4/7,-10571,0.6974302569743026,False,0.268,0.6974302569743026,DEAD

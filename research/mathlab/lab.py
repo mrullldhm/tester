@@ -14,6 +14,7 @@ Validation, holdout and forward bars are not reachable from here.
 import argparse
 import hashlib
 import importlib
+import re
 from datetime import UTC, datetime
 
 import numpy as np
@@ -36,7 +37,7 @@ CAP = 10  # ticks: the entry is a limit this far through the last close, alive f
 EXTRA = 1  # stress: ticks lost at entry and again at exit
 GATES = {"discovery": {"trades": 120, "years": 5 / 7, "alpha": 0.10},
          "confirm": {"trades": 60, "years": 3 / 4, "alpha": 0.05}}
-LOG, TRIALS = HERE / "registry.csv", HERE / "trials.csv"
+LOG, TRIALS, MEASURED = HERE / "registry.csv", HERE / "trials.csv", HERE / "measurements.csv"
 
 
 # --- records ---------------------------------------------------------------------------------------------
@@ -156,9 +157,20 @@ def models(cohort: str) -> dict:
     return module(cohort).MODELS
 
 
+def need_measurement(cohort: str) -> None:
+    """Owner, 2026-12-30: no strategy without a measured, material effect behind it. C01-C05 came before this rule."""
+    if int(cohort[1:]) <= 5:
+        return
+    named = re.search(r"^Measurement: (M\d+)$", (HERE / "hypotheses" / f"{cohort}.md").read_text(), re.M)
+    known = pd.read_csv(MEASURED).set_index("id")["verdict"] if MEASURED.exists() else {}
+    if not named or known.get(named[1]) != "MATERIAL":
+        raise SystemExit(f"{cohort}: blocked: the spec must name a measurement with verdict MATERIAL")
+
+
 def freeze(cohort: str) -> None:
     if (events(cohort)["action"] == "freeze").any():
         raise SystemExit(f"{cohort} is already frozen; a bug fix needs `void` first")
+    need_measurement(cohort)
     record("freeze", cohort, fingerprint(cohort), f"{len(models(cohort))} models")
 
 

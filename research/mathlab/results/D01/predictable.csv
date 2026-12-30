@@ -1,0 +1,6 @@
+,corr,n
+direction: next 30m on last 30m,0.012,20504.0
+direction: 10:30-12:30 on 08:30-10:30,0.043,1942.0
+size: next 30m on last 30m,0.11,20504.0
+size: 10:30-12:30 on 08:30-10:30,0.127,1942.0
+size: today's range on 20-day mean,0.531,1927.0

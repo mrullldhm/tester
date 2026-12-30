@@ -1,0 +1,6 @@
+# H18 breaker review
+
+- **Signal timing.** The 10:29 CT bar and its quote both end at 10:30. The threshold and stop use prior trading days. The simulated order can fill at the 10:30 bar open, which shares the signal's timestamp. Freeze the ordering and availability assumption explicitly. Before treating the fill as executable, test with an order activation delay or market events strictly after both aggregates arrive.
+- **Quote integrity.** Freeze exact bar-close and contract matching across file boundaries. Reject duplicate keys even when their values agree, and keep missing or invalid minutes missing. A carried quote can qualify under H18. Minute snapshots cannot establish quote age, queue priority, or continuous displayed depth.
+- **Exit timing.** The inherited fill-bar stop assumes the adverse extreme came after entry. A roll, day-end or end-of-file close can use the last observed bar even when that status was knowable only later. Specify scheduled boundaries and how to treat outages and truncated sessions before scoring.
+- **Withdrawal rule.** Define the 70% denominator, how to treat earlier models that are flat, and whether to compare signals or fills. Apply the 120-trade gate after the full quote delivery.
