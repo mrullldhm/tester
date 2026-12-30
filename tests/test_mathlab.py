@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from cltester.data import add_session
-from research.mathlab import extra, lab
+from research.mathlab import extra, lab, measure
 from research.mathlab.grid import Grid, past, sess
 from research.mathlab.inputs.buy import gaps
 from research.mathlab.models import c01, c02, c03, c04
@@ -207,7 +207,8 @@ def test_missing_pieces_are_found_and_nothing_is_bought_twice():
 
 @pytest.mark.parametrize("spec, verdict, opens", [
     ("no measurement", "MATERIAL", False), ("Measurement: M01", "INCONCLUSIVE", False),
-    ("Measurement: M02", "MATERIAL", False), ("Measurement: M01", "MATERIAL", True)])
+    ("Measurement: M02", "MATERIAL", False), ("Measurement: M01", "RETROSPECTIVE", False),
+    ("Measurement: M01", "MATERIAL", True)])
 def test_no_strategy_without_a_material_measurement(tmp_path, monkeypatch, spec, verdict, opens):
     (tmp_path / "hypotheses").mkdir()
     (tmp_path / "hypotheses" / "C06.md").write_text(f"# C06\n\n{spec}\n")
@@ -219,3 +220,40 @@ def test_no_strategy_without_a_material_measurement(tmp_path, monkeypatch, spec,
     else:
         with pytest.raises(SystemExit, match="blocked"):
             lab.need_measurement("C06")
+
+
+def fake_pairs(wide, narrow, days=1200):
+    """Half hours whose next move leans with the last one by `wide` or `narrow` ticks, noise of 30."""
+    rng = np.random.default_rng(11)
+    n = days * 11
+    ratio = np.exp(rng.normal(0, 0.4, n))
+    t = pd.DataFrame({"day": np.repeat(np.arange(days), 11), "b": np.tile(np.arange(11), days), "x": 1.0,
+                      "ratio": ratio, "volume": np.exp(rng.normal(0, 0.3, n)),
+                      "spread": np.exp(rng.normal(0, 0.2, n)), "efficiency": rng.random(n),
+                      "with_day": rng.choice([-1.0, 1.0], n), "report": 0.0, "usual_y": 24.0})
+    t["report"] = (rng.random(n) < 0.02).astype(float)
+    t["year"] = 2010 + t["day"] // 250
+    t["response"] = np.where(ratio > 1, wide, narrow) + rng.normal(0, 30, n)
+    return t
+
+
+@pytest.mark.parametrize("wide, narrow, one, two", [
+    (0, 0, "IMMATERIAL", "IMMATERIAL"), (8, -8, "MATERIAL", "RETROSPECTIVE"), (2.4, 0, "INCONCLUSIVE", None)])
+def test_measurements_see_opposite_effects_that_cancel(monkeypatch, wide, narrow, one, two):
+    monkeypatch.setattr(measure, "DRAWS", 600)
+    t = fake_pairs(wide, narrow)
+    assert measure.m01(t, 1200)[1] == one
+    if two:
+        assert measure.m02(t, 1200)[1] == two
+
+
+def test_pairs_measure_what_the_spec_says(bars):
+    g = Grid(bars)
+    row = measure.pairs(g).query("day == 60 and b == 3").iloc[0]  # 10:00-10:29, then 10:30-10:59
+    day = bars[bars["trading_day"] == g.days[60]]
+    day = day.set_index(day["ct"].dt.strftime("%H:%M"))
+    ticks = 100 * day[["open", "high", "low", "close"]]
+    last = ticks.loc["10:00":"10:29"]
+    assert row["x"] == pytest.approx(ticks.loc["10:29", "close"] - ticks.loc["10:00", "open"])
+    assert row["y"] == pytest.approx(ticks.loc["10:59", "close"] - ticks.loc["10:30", "open"])
+    assert row["efficiency"] == pytest.approx(abs(row["x"]) / (last["high"].max() - last["low"].min()))

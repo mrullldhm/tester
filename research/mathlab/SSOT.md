@@ -13,7 +13,8 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Now | **Strategy tests are stopped by the owner (2026-12-30)** and blocked in code. Phase: understand, then measure, then build. C01-C05 stay closed |
 | Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
 | Read next | `diagnosis/D01.md`: why 16 models failed |
-| **Next action** | Measurement M01 (section 5a), after the owner's yes: does CL trend in one volatility state and reverse in another? No trades, no profit |
+| Last result | M01 and M02: IMMATERIAL. No state brings out a half-hour trend or reversal (`measurements/M01_M02_result.md`) |
+| **Next action** | Write the M03 spec (section 5a), Codex reviews it, both code it, one look. At the same time: find out, free of charge, whether past forecasts for the oil report exist with time stamps (M04) |
 
 ## 2. Mission
 
@@ -53,7 +54,8 @@ Bars are local and paid (`docs/DATA.md`); without `data/cl1` only the documents 
 | `registry.csv`, `trials.csv` | freezes, looks, voids; one row per trial | **code only**, append only, never edited |
 | `results/` | tables and trade lists | code only |
 | `diagnosis/` | why things failed: D01 and its code | Claude; Codex's part in `codex/D01/` |
-| `measurements.csv` | verdicts of measurements; opens or blocks strategies | code only (runner comes with M01) |
+| `measurements/`, `measure.py` | specs and results of measurements; the runner | Claude; Codex's own code in `codex/Mnn/` |
+| `measurements.csv` | verdicts of measurements; opens or blocks strategies | code only |
 | `inputs/` | public calendars with the scripts that build them (part of the freeze); `buy.py` buys Databento files with a price cap | Claude |
 | `extra.py` | second-month bars and minute quotes on the grid; a cohort that uses it sets `EXTRA = True` | Claude |
 | `feasibility.py`, `cost_wall.py` | how much edge the Combine needs, and what costs take | Claude |
@@ -115,14 +117,19 @@ luck; only forward data is proof. Published papers also overlap these years.
 4. **Strategy.** Only then a cohort: frozen, coded twice, matched, discovery, confirm.
 5. Portfolio, then the owner opens validation, holdout, paper trading.
 
-`lab freeze` refuses any new cohort whose spec does not name a measurement with verdict MATERIAL in `measurements.csv`. The file is
-empty, so no strategy can run now. The same mechanism may not be measured again on the same sample with a changed definition.
+`lab freeze` refuses any new cohort whose spec does not name a measurement with verdict MATERIAL in `measurements.csv`. No
+measurement has reached it, so no strategy can run now. The same mechanism may not be measured again on the same sample with a changed definition.
 
 ## 5a. Measurements
 
 | Id | Question | Quantity and precision | What each outcome changes |
 |---|---|---|---|
-| M01 (proposed by Codex, not run) | Does direction behave differently after a wide than after a narrow half hour? An average near zero can hide two opposite effects | next 30-minute move times the sign of the last one, in ticks, for blocks whose range is above or below its usual size at that clock time; plus the difference. 95% intervals no wider than +/- 1 tick, blocks of 20 days | both inside +/- 2.4 ticks: momentum and reversal at this horizon are retired, whatever the filter. One wholly beyond 2.4: a conditional effect worth a strategy. Otherwise: inconclusive, and the split may not be refined on this sample |
+| M01 done | Does direction behave differently after a wide than after a narrow half hour? | `measurements/M01_M02.md` | **IMMATERIAL**: +0.7 and +0.1 ticks, upper ends 1.5 and 0.7 |
+| M02 done | Does any of six known states change it? | same | **IMMATERIAL**: strongest 20% +0.5 ticks, upper end 1.4 |
+| M03 next | At which horizon could CL's own past carry skill of 0.10-0.16 at all? | skill for each pair of past window x next window, 5 minutes to 20 days, fixed table, simultaneous intervals | cells that exclude 0.10 close for these predictors. Open cells may be developed only on data not used for the map. All closed: own-price direction is finished, only outside information is left |
+| M04 idea | Does the surprise in the oil report (reported minus expected) predict the move after a feasible entry? | about 390 releases to 2017, standard error of skill 0.05: only a large effect can be seen | needs forecasts from before each release; source and price unknown |
+
+Specs in `measurements/`, runner `measure.py`. Codex codes every measurement separately and results stay hidden until both agree.
 
 ## 5b. Beliefs
 
@@ -130,10 +137,12 @@ empty, so no strategy can run now. The same mechanism may not be measured again 
 |---|---|---|---|
 | The account decides the needed skill before any rule does | supported | needs 0.15-0.22 at 1 CL and full cost, two methods | check the wall first |
 | CL direction is close to unpredictable on average at 30 minutes | supported | r = 0.012, 20,504 pairs | stop unconditional momentum and fade rules |
-| Direction may depend on the volatility state | **open, most dangerous unknown** | never measured | M01 |
+| Direction depends on the volatility state, or on volume, spread, day trend, clock or oil report | **disproved as measured**, half-hour horizon | M01, M02: skill at most about 0.05 | no more filters on half-hour momentum or reversal |
+| Some other horizon of CL's own past carries enough skill | **open** | only half hours measured | M03 |
+| Information from outside the price carries skill | **open, never touched** | all 16 models used CL's own data, plus dates | M04 |
 | Range is predictable | supported | r = 0.5 | useful only for cost, risk, or as a state |
 | Predicting range alone can pay | disproved for one outright future | optional stopping | no "trade the volatility" models without options |
-| Published intraday effects survive costs | damaged | H06, H07, H08, H09 | read costs in the paper first |
+| Published intraday effects survive costs | damaged | H06, H07, H08, H09; the paper's own R2 is 0.15% for commodities against 2.45% for stock indexes | read costs and commodity numbers in the paper first |
 | Chasing a finished move is free | damaged | H04 -3.3, H03 -1.9 ticks in 5 minutes | separate the move before from the response after |
 | Our proxies measure what their names say | unproven | never checked | validate a proxy before using it |
 | Failures share a bad regime | not supported | results almost unrelated, no state stands out | regime filters are not the cure |
@@ -322,6 +331,9 @@ seen, sat in US hours. All of them shrank after 2017.
 | 2026-12-30 | Softer cost stress, since the spread fell to 1 tick by 2016? | no | no | rule | stays, see "The real spread" |
 | 2026-12-30 | Go on after 16 trials? | pause testing on owned data | pause | record: 0 of 16; no untested mechanism fits the owned data | paused; owner decides |
 | 2026-12-30 | Owner: stop the test-and-discard loop, diagnose | right | right | - | tests stopped and blocked; D01 written; six claims withdrawn or amended, see D01 section 6 |
+| 2026-12-30 | M02's definition of the usual next move | keep zero moves | leave them out | text of the spec, before any number was shown | Codex's reading |
+| 2026-12-30 | May a look-back result open strategies? | first draft said yes | no | Codex's review | no: RETROSPECTIVE does not open anything |
+| 2026-12-30 | M03 map or oil report surprise next? | map | surprise | arithmetic on precision, see `measurements/M01_M02_result.md` | map first on Codex's terms, free check of forecast sources alongside |
 
 ## 8. Idea queue (not yet tested)
 

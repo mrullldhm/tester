@@ -1,0 +1,11 @@
+# M01 and M02 interpretation
+
+**R1.** Dividing the tick limits by each sample’s RMS gives the right scale: upper endpoints of roughly 0.051 (wide), 0.028 (narrow), and 0.053 (M02’s top fifth). These are plug-in comparisons. A skill interval would also account for RMS uncertainty and, for M02, uncertainty from fitting and ranking. D01’s wall depends on the payoff, trade frequency, costs, and account constraints. The comparison supports retiring the measured rules at 2.4 ticks. At 1.4 ticks, the wide and top-fifth upper endpoints still allow gross break-even. The reported scale is well below D01’s modeled pass thresholds, but these intervals cannot rule out every 1 CL strategy.
+
+**R2.** M01 tested one range split, and its wide-minus-narrow interval includes zero. M02 tested one additive ridge on a clipped, scaled target, with a retrospective top-fifth cutoff. Opposite responses could still hide in state interactions, trade side, or smaller subsets. Even a different linear fit could select different pairs. Retire these specifications and honor the freeze on retuning them in this sample.
+
+**M03.** Simultaneous intervals can bound the skill of prespecified predictors across horizons. They cannot bound the best rule using CL’s past. Opening cells because an upper limit remains high rewards imprecision and turns the map into a search if those same data are used to develop and validate ideas. If only daily cells remain open and their intervals are wide, call them unresolved. Predefine the precision needed to distinguish viable skill from the relevant wall, then obtain enough fresh, comparable sessions or shelve the question.
+
+**Better next test.** Audit coverage and power for a prespecified EIA inventory surprise test. M02’s release flag measures timing. Surprise requires original reported values and archived, timestamped pre-release consensus, potentially from a paid vendor. Join them to synchronized CL quotes and measure the response from a feasible post-release entry. The number of independent releases governs precision. Budget for archive access, timestamp verification, and enough releases for a forward holdout, then check the wall at that trade frequency.
+
+**Ruling.** Retire the tested half-hour rules and prioritize the inventory-surprise data and power audit over M03.
