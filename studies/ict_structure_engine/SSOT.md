@@ -4,14 +4,18 @@ Task and order of work: `PROMPT.md`. Exact rules: `docs/strategies/ict_structure
 Codex's independent reading: `codex/step1_rules.md` (brief: `codex/STEP1_BRIEF.md`).
 
 ## 1. State and next action
-- 2027-01-01: step 1 written, **waiting for the owner's answers to section 3**.
-- No setup counted, no result seen. Only session hours, missing bars and roll times of the discovery bars were read.
-- Next: step 2 (port, counts, 10 random charts that stop at the entry). Not before the answers.
+- 2027-01-01: step 1 done and committed. Step 2 done: both ports match on every setup and signal. **Waiting for
+  the owner's chart check.**
+- No result or price path after an entry seen.
+- Next: owner compares `charts/` with TradingView (decision 10) and confirms the reading of the `owner` version. Then step 3.
 
 ## 2. Rules of work
 Roles, data years, stop points and the "never" list: `PROMPT.md`. Each step adds to sections 4 to 8 here.
 
-## 3. Owner decisions (all OPEN)
+## 3. Owner decisions
+Owner 2027-01-01: **1 = test both versions**. 2 to 9: told to change what they disagree with, changed only 1, so used as
+Claude recommends; not confirmed one by one. **10 OPEN.**
+
 | # | Question | Claude | Codex | What it changes |
 |---|---|---|---|---|
 | 1 | Swing points | script swings, written exception | owner rule; exception if the exact Pine setup is the goal | with the owner rule external, internal and pool swings on 5m become one and the same, so this script is no longer what is tested |
@@ -37,6 +41,23 @@ Both agents, from the code:
 - The 4h middle uses the newest confirmed 4h pivot high and low, which may be days old and from different moves.
 - After TP1, a close on the losing side of entry exits at that close, and the dashboard still counts a win.
 
+## 4a. Step 2: setups found (discovery 2010-06..2017, no results)
+| | `script` | `owner` |
+|---|---|---|
+| Armed setups | 1,737 | 3,234 |
+| Refused: wrong half of the 4h range | 446 | 773 |
+| Tradable signals | **464, about 61 a year** | **801, about 106 a year** |
+| Long / short | 220 / 244 | 415 / 386 |
+| Entry in a gap / order block | 437 / 27 | 539 / 262 |
+
+- Matched: `run.py match`, Claude against Codex: 0 rows missing, 0 fields different, in both versions. Both cut-the-data tests
+  for look-ahead pass. This proves the two readings agree, not that TradingView draws the same.
+- One more signal per version is dropped because of a contract change. None completes in the next session.
+- Signals are orders, not trades: unfilled orders and signals during a trade still come off. Opposite signals during a
+  trade are counted in step 4, when exits exist.
+- `charts/`: 10 per version, seed 20270101, end at the entry. Rebuild: `python -m studies.ict_structure_engine.run
+  setups`, then `charts`. Charts and lists stay local (paid prices).
+
 ## 5. Beliefs
 | Belief | Status |
 |---|---|
@@ -58,7 +79,7 @@ Both agents, from the code:
 **Really new here:** the full order, the wait for a first return after the break, and the 4h location. The parts are not new.
 
 ## 7. Trials
-0 versions run. Planned: 1 frozen version, plus 4 with one condition removed (step 4).
+0 versions run. Planned: 2 frozen versions (`script`, `owner`), each plus 4 with one condition removed (step 4).
 
 ## 8. Traps for the port
 - 4h values reach a 5m bar only if the 4h bar closed before that 5m bar opened. `swing_state`/`avail` timing is one bar earlier.
@@ -76,4 +97,6 @@ None yet.
 ## 11. Decision log
 | Date | What |
 |---|---|
+| 2027-01-01 | 44 rows had another cancel reason in Claude's port (Pine flips a broken block before the opposite-CHoCH check). Codex was right; fixed. No signal changed |
+| 2027-01-01 | Owner: test both swing versions. Doubles the trials; limits must allow for two |
 | 2027-01-01 | Both readings compared: no conflict that changes a signal. Taken from Codex: tie rule, age of flipped order blocks, exact return test. Missed by Codex: TradingView history limit, `purple_pa`. Missed by Claude at first: `purple_levels` as close overlap |

@@ -38,3 +38,8 @@ data/mathlab/
 
 # large rebuilt tables of the math-model line
 research/mathlab/codex/*/*.parquet
+
+# ICT structure engine: setup lists and charts hold paid prices; rebuilt by studies/ict_structure_engine/run.py
+studies/ict_structure_engine/charts/
+studies/ict_structure_engine/setups_claude.csv
+studies/ict_structure_engine/codex/setups_codex.csv

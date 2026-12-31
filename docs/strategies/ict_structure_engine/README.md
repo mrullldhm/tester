@@ -1,6 +1,6 @@
 # ict_structure_engine (ICT Structure Engine v6.3.0, WillyAlgoTrader)
 
-Status: hypothesis (step 1 draft, waiting for the owner's decisions; no data looked at, no code written)
+Status: hypothesis (step 2: port and count; no result looked at)
 Source: `studies/ict_structure_engine/source.pine` (Pine line numbers below as L123). State and log:
 `studies/ict_structure_engine/SSOT.md`. Code (later): `strategies/ict_structure_engine.py`.
 
@@ -96,8 +96,27 @@ closed **before this 5m bar opened**. The last 5m bar of a 4h block does not see
   same way during a trade is ignored; an opposite one closes and reverses.
 - Repo version: owner decisions below.
 
-## Owner decisions
-See `studies/ict_structure_engine/SSOT.md` section 3. All open until the owner answers.
+## Two versions (owner, 2027-01-01)
+**`script`**: the pivots above (10 / 3 / 5 on 5m, 5 on 4h). Written exception to docs/SWINGS.md, for this study only.
+
+**`owner`**: every pivot comes from `cltester.swings.swing_state` (docs/SWINGS.md). All other rules stay the same.
+- 5m owner swings feed external, internal and pools alike, so there is one structure instead of two. Claude's reading: it adds no new
+  setting. Owner to confirm.
+- State is read at the 1m bar where the 5m candle is complete (`avail`). When the current swing high is a candle
+  newer than every swing high shown before: it is a new pivot high (not broken yet, and it goes to the pools in stage 2).
+  When an older one comes back because the newest was removed: it is current again, keeps its broken mark, and is not
+  added to the pools again. Lows mirror. A side without a swing has no level. Pools already added stay.
+- 4h range: 4h owner swing high and low, read at the last 1m bar before the 5m bar opened.
+
+## Decisions 2 to 9 as used
+Section 3 of `studies/ict_structure_engine/SSOT.md`. For the port:
+- 5m candles from `cltester.indicators.tf_candles` (clock aligned; no candle where no trade). Signal bar = `avail`.
+- Prices in whole ticks. ATR on 5m candles over the whole series, contract jumps included.
+- Day = `trading_day`; its high and low come from all its 1m bars; "previous" = the last day with bars. Week = Monday to
+  Friday trading days. Levels exist from the second day and week on.
+- 4h blocks: trading day plus `sess_minute // 240`. The block before the one holding this 5m bar is the last closed.
+- Contract change: state runs on. A signal is marked `roll` and not traded when `raw_symbol` differs between the sweep
+  bar and the signal bar. Also not traded: a candle that completes only in the next session.
 
 ## Open facts (settle against TradingView in step 2, not by choice)
 1. Ties in `ta.pivothigh/low`. Working rule: older bars may be equal, newer bars must be strictly lower, so the last of
@@ -106,7 +125,8 @@ See `studies/ict_structure_engine/SSOT.md` section 3. All open until the owner a
 3. Its day and week boundaries on holidays, and its CL session before September 2015 (our bars then run to 16:15 CT).
 
 ## Parameters and trial budget
-Script defaults only. 1 frozen version in the backtest; 4 one-condition-removed versions in step 4. Every one counts.
+Script defaults only. **2 versions** (`script`, `owner`), each with 4 one-condition-removed runs in step 4. Every one counts, and
+each limit in steps 4 and 5 must allow for two tries. No choosing the better one and reporting it alone.
 
 ## Pass criteria
 Step 4 and 5 limits are frozen before those steps. Gates from docs/PROTOCOL.md apply on top.
