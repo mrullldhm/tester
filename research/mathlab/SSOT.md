@@ -14,7 +14,7 @@ numbers come only from `trials.csv` and `results/`, which are written by code.
 | Data owned | `data/mathlab/` (local): minute quotes and second-month bars, 2010-06..2017, about $14.60 in total |
 | Read next | `diagnosis/D01.md`: why 16 models failed |
 | Last result | M06-M08, the owner's question about dynamic models. No LEAD anywhere: single, paired, triple and fourfold conditions, extremes, order of events, slow and hidden regimes. Settled for most half-hour questions; deep combinations and 2-4 hours stay undecided for lack of data (`measurements/M07_result.md`, `M08_result.md`). 2010-2017 is spent for this subject |
-| **Next action** | Owner decides: (a) buyer/seller side of trades, about $63 for 09:30-10:30 CT 2010-06..2017, one frozen measurement of direction beyond price (Codex's ruling; Claude agrees, low odds); (b) account terms: pass goal, budget for attempts; (c) pause |
+| **Next action** | **Paused by the owner on 2027-01-01.** To resume, the owner picks: (a) buyer/seller side of trades, about $63 for 09:30-10:30 CT 2010-06..2017, exact quote first, one frozen measurement of direction beyond price; (b) account terms: pass goal, budget for attempts |
 
 ## 2. Mission
 
