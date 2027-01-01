@@ -1,6 +1,6 @@
 # twinframe_confluence (TwinFrame Confluence HTF v1.2.0, WillyAlgoTrader)
 
-Status: hypothesis (step 2, 2027-01-01: ported and counted, nothing tested).
+Status: hypothesis (step 3, 2027-01-01: arithmetic demanding but not impossible; nothing tested).
 Source: `studies/twinframe_confluence/source.pine` (line numbers below as L123). State and log:
 `studies/twinframe_confluence/SSOT.md`. Code: `strategies/twinframe_confluence.py`.
 
@@ -88,7 +88,7 @@ Owner: 1, 3 and 11 both ways = 8 versions; all other rows confirmed 2027-01-01.
 - **First touch (6):** only if every contributing zone whose top IS the area's top has 0 touches at that close. The other zone, with the higher
   top, is normally reached first, so "all untouched" would exclude nearly everything. Known hole: a zone replaced by a 70% overlap
   starts at 0 again.
-- **Stop (4):** 1 tick below the area's bottom, but at least a minimum distance fixed in step 3. **Target (5):** 1R from the planned limit and stop.
+- **Stop (4):** 1 tick below the area's bottom, but at least 20 ticks from the limit (fixed in step 3 from cost alone). **Target (5):** 1R from the planned limit and stop.
 - **Contract (8):** no order if any contributing zone used a candle of another contract, from its first searched candle to the candle that made it.
 - No order from the last bar of a trading day into the next (docs/ENGINE.md). Flat 15:10 CT.
 

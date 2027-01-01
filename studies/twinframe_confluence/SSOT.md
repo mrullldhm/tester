@@ -4,8 +4,8 @@ Task and order of work: `PROMPT.md`. Exact rules: `docs/strategies/twinframe_con
 Codex's independent reading: `codex/step1_rules.md`; debate: `codex/STEP1_DEBATE.md`, `codex/step1_reply.md`.
 
 ## 1. State and next action
-- 2027-01-01: steps 1 and 2 done. Both ports give the same lists. Entries only: no profit or price path after an entry was looked at.
-- **Next: the owner's OK for step 3 (arithmetic).** Its limits and the minimum stop are fixed before its numbers.
+- 2027-01-01: steps 1, 2 and 3 done. Step 3: **not stopped by arithmetic, but demanding.** No price path after an entry was looked at yet.
+- **Next: the owner's OK for step 4 (does it matter?).** Spec and limits are frozen first, then the ruler test, then one look.
 - Later: fix what a trade skipped because one is already open means for the counts (step 4, needs exits).
 
 ## 2. Rules of work
@@ -71,12 +71,37 @@ Both agents, from the code. Nothing in it was plainly wrong except the first poi
 - `charts/`: 10 per version, seed 20270101, end at the entry. Rebuild: `python -m studies.twinframe_confluence.run port`, then `charts`. Lists and
   charts stay local (paid prices).
 
+## 4b. Step 3: arithmetic
+Spec fixed before the numbers: `step3_spec.md`. Code: `step3.py`, `codex/step3.py`. Both agents need the same skill in all 8 versions (stress, all entries).
+**Minimum stop: 20 ticks**, so that stress cost (2.4 ticks) is at most 0.12 of the stop. Target 1R.
+
+| Stress cost $24.04, 1 CL | Mean stop, ticks | Break-even win rate | Needed win rate | Needed skill | Days to a pass | Cost a pass |
+|---|---|---|---|---|---|---|
+| `script_liq_all` | 29.9 | 54.0% | 59% | 0.15 | 76 | $405 |
+| `script_liq_best` | 30.8 | 53.9% | 60% | 0.17 | 93 | $467 |
+| `script_noliq_all` | 29.8 | 54.0% | 59% | 0.15 | 77 | $411 |
+| `script_noliq_best` | 30.5 | 53.9% | 61% | 0.18 | 106 | $470 |
+| `owner_liq_all` | 28.8 | 54.2% | 59% | 0.15 | 71 | $385 |
+| `owner_liq_best` | 29.2 | 54.1% | 60% | 0.17 | 97 | $471 |
+| `owner_noliq_all` | 29.1 | 54.1% | 59% | 0.15 | 76 | $415 |
+| `owner_noliq_best` | 29.4 | 54.1% | 61% | 0.19 | 111 | $491 |
+
+Needed = half of the attempts pass and a pass costs at most $500. Median days of passing attempts; cost includes the failed ones.
+Limit set before: stop if no version is at 0.22 or less. All 8 are "demanding" (0.12 to 0.22). Measured on CL before: average 0.02, best 0.12 (+/- 0.07).
+- A fair coin passes 11 to 15% of first attempts. Fee only, no slippage: needed skill 0.08 to 0.14.
+- **The minimum raises 51 to 56% of the stops**, about 3 of 4 in 2017. More than half of the trades then no longer have the zone's own stop.
+  Without the minimum Codex finds needed skill 0.15 to 0.21: same verdict, but it costs more per pass.
+- Only the first entry of a day: 0.15 to 0.22. Trades in the last hour counted as 0: needed win rate the same (Codex).
+- Flattering: all entries fill, none falls away for an open trade, open losses do not touch the loss limit, 15:10 CT close ignored.
+- What step 4 can see: an edge above 0.079 to 0.104 (2.73 standard errors). That is about break-even (0.078 to 0.083), so a small edge can stay
+  hidden. The needed 0.18 to 0.22 is well above it.
+
 ## 5. Beliefs
 | Belief | Status |
 |---|---|
 | A 1h and a 4h zone at the same price stop CL more often than a random entry of the same time, side and stop | untested |
 | Two timeframes are two independent reasons | doubtful: both are built from the same prices, one move often makes both zones |
-| Zones on 1h / 4h give stops large enough for the cost | open: median 16 to 18 ticks, about twice `ict_structure_engine` (7 to 8), but 1 in 10 is 5 or less. Step 3 |
+| Zones on 1h / 4h give stops large enough for the cost | open: median 16 to 18 ticks, about twice `ict_structure_engine` (7 to 8), but 1 in 10 is 5 or less. Only with a 20-tick minimum, which decides more than half of the stops (step 3) |
 
 ## 6. What earlier studies already said
 | Study | Overlap | Result |
@@ -114,6 +139,7 @@ None yet.
 ## 11. Decision log
 | Date | What |
 |---|---|
+| 2027-01-01 | Step 3: both agents agree, all 8 versions demanding, no stop by the rule. Both would go on to step 4. Minimum stop 20 ticks, fixed from cost alone |
 | 2027-01-01 | Step 2: the first full comparison of the ports matched in every entry. Claude then changed one owner-swing detail without need and got it wrong: about 2% of the owner entries no longer matched. Fixed, test added, full match again |
 | 2027-01-01 | Both readings compared: no conflict on a rule that changes an event. Codex's review of Claude's README found missing details (buffer, start-up, merge and touch clock, pool limits); added |
 | 2027-01-01 | First touch: Codex took Claude's rule, because its own gave a new try each time a 1h zone was swapped at the same price |

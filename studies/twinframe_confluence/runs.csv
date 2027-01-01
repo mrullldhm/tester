@@ -5,3 +5,4 @@ utc,run,from,to,note
 2027-01-01T03:29:14+00:00,port,2010-06-01,2018-01-01,"21841 events in 4 settings, 7284 entries in 8 versions"
 2027-01-01T03:30:05+00:00,charts,2010-06-01,2018-01-01,"10 per version, seed 20270101"
 2027-01-01T03:34:04+00:00,port,2010-06-01,2018-01-01,"21841 events in 4 settings, 7284 entries in 8 versions"
+2027-01-01T04:13:16+00:00,step3,2010-06-01,2018-01-01,"arithmetic, no price after an entry"
