@@ -1,0 +1,1832 @@
+//@version=6
+// ══════════════════════════════════════════════════════════
+// TWINFRAME CONFLUENCE HTF [WillyAlgoTrader]
+// ══════════════════════════════════════════════════════════
+// Author:  Willy | WillyAlgoTrader
+// Version: 1.2.0
+
+indicator(
+     title            = "TwinFrame Confluence HTF [WillyAlgoTrader]",
+     shorttitle       = "TwinFrame",
+     overlay          = true,
+     max_lines_count  = 500,
+     max_labels_count = 500,
+     max_boxes_count  = 500)
+
+// ══════════════════════════════════════════════════════════
+// 2. CONSTANTS
+// ══════════════════════════════════════════════════════════
+const string INDICATOR_VERSION = "v1.2.0"
+const string INDICATOR_SHORT   = "TwinFrame"
+
+const string GRP_MAIN   = "⚙️ Main Settings"
+const string GRP_ZONES  = "🧱 Imbalances & Order Blocks"
+const string GRP_CONF   = "🎯 Confluence"
+const string GRP_LIQ    = "💧 Liquidity"
+const string GRP_KEYS   = "📏 Key Levels"
+const string GRP_SWP    = "🧹 SWP (Swing Sweep)"
+const string GRP_REV    = "🔄 Swing Reversal"
+const string GRP_MA     = "📈 Moving Average"
+const string GRP_VISUAL = "🎨 Visual Settings"
+const string GRP_DASH   = "📊 Dashboard"
+const string GRP_ALERT  = "🔔 Alerts"
+const string GRP_COLORS = "🎨 Colors"
+
+const string OB_WHOLE    = "Whole candle"
+const string OB_BODY     = "Body + far wick"
+const string MIT_BODY    = "Body: close beyond zone"
+const string MIT_TOUCH   = "Wick: touch"
+const string MIT_HALF    = "Wick: 50%"
+const string MIT_FULL    = "Wick: full zone"
+const string MA_EMA      = "EMA"
+const string MA_SMA      = "SMA"
+const string MA_WMA      = "WMA"
+const string MA_RMA      = "RMA"
+const string MA_HMA      = "HMA"
+const string STYLE_MIN   = "Minimal"
+const string STYLE_GRAY  = "Labeled (gray)"
+const string STYLE_COLOR = "Colored"
+
+// ── Engine ──
+const int   ATR_LEN       = 14
+const int   CANDLE_BUFFER = 120
+const int   ZONE_CAP      = 80
+const int   EARLY_BARS    = 3
+const int   ORIGIN_BACK   = 5
+const float MERGE_SHARE   = 0.7
+const float MIN_OVERLAP   = 0.2
+const float CONF_TOL      = 0.25
+const float STAT_DIST     = 0.5
+const int   POOL_CAP      = 120
+const int   KEY_SLOTS     = 8
+const int   SWP_LIFE      = 500
+const int   SWP_KEEP      = 40
+const int   MIN_WARMUP    = 50
+const int   SEC_HOUR      = 3600
+const int   SEC_DAY       = 86400
+const int   SEC_WEEK      = 604800
+
+// ── Geometry ──
+const int   HISTORY_BARS = 1000
+const int   DRAW_BACK    = 450
+const int   DRAW_FORWARD = 490
+const int   SIDE_MARGIN  = 10
+const int   ZONE_EXTEND  = 24
+const int   LEVEL_END    = 4
+const int   SWEPT_LIFE   = 200
+const float PANEL_PAD    = 0.04
+const float LABEL_STEP   = 0.03
+const float LEVEL_MERGE  = 0.3
+
+// ══════════════════════════════════════════════════════════
+// 3. INPUTS
+// ══════════════════════════════════════════════════════════
+// ── Main ──
+showPanel1Input  = input.bool(true, "Panel 1", group = GRP_MAIN, inline = "p1",
+     tooltip = "Lower of the two higher timeframes, drawn to the right of price at real price levels.\nThe timeframe must not be lower than the chart and must be a multiple of it, otherwise the panel is switched off and a notice is shown.")
+tf1Input         = input.timeframe("60", "", group = GRP_MAIN, inline = "p1")
+showPanel2Input  = input.bool(true, "Panel 2", group = GRP_MAIN, inline = "p2",
+     tooltip = "Upper higher timeframe. Must be higher than Panel 1.\nRecommended: 1H + 4H on 5m-15m charts, 4H + D on 1H charts.")
+tf2Input         = input.timeframe("240", "", group = GRP_MAIN, inline = "p2")
+panelBarsInput   = input.int(30, "Candles per Panel", minval = 10, maxval = 60, group = GRP_MAIN,
+     tooltip = "How many higher-timeframe candles each panel shows, including the forming one.\n• Higher = more context, wider panels\n• Lower = compact panels\n• Recommended: 20-40\nZones are searched in the last 120 candles regardless of this setting.")
+candleStepInput  = input.int(3, "Candle Step (bars)", minval = 2, maxval = 8, group = GRP_MAIN,
+     tooltip = "Horizontal distance between panel candles in chart bars.\n• Higher = wider candles, longer panels\n• Lower = compact panels\n• Recommended: 3-4\nReduced automatically when the panels do not fit into the 500 bars available to the right; the panel title then shows the step in use.")
+priceOffsetInput = input.int(40, "Offset from Price (bars)", minval = 10, maxval = 150, group = GRP_MAIN,
+     tooltip = "Empty space between the last bar and Panel 1. Level labels are placed here.\n• Higher = more room for level labels\n• Lower = panels closer to price, labels may overlap\n• Recommended: 30-50")
+panelGapInput    = input.int(45, "Gap Between Panels (bars)", minval = 5, maxval = 120, group = GRP_MAIN,
+     tooltip = "Empty space between Panel 1 and Panel 2.\n• Higher = more room for the strength & price labels\n• Lower = panels closer together\n• Recommended: 15-45, at least 45 when Show Strength & Prices is on")
+hideChartInput   = input.bool(false, "Hide All Marks on Chart", group = GRP_MAIN,
+     tooltip = "Leave only candles on the chart timeframe. Hides confluence zones, liquidity pools, key levels, sweeps, SWP, ▲▼ and tinted candles.\nPanels, dashboard and alerts keep working, and the individual switches below keep their values.")
+
+// ── Imbalances & order blocks ──
+showObInput        = input.bool(true, "Order Blocks", group = GRP_ZONES, inline = "kinds",
+     tooltip = "Zone types detected on both panels:\n• Order Blocks: last opposite candle before an impulse\n• FVG: three-candle imbalance\n• iFVG: an FVG the price closed through; it stays as a zone of the opposite side and is never inverted twice\nWith the wick-based options of FVG Is Used When, almost no iFVG appear.")
+showFvgInput       = input.bool(true, "FVG", group = GRP_ZONES, inline = "kinds")
+showIfvgInput      = input.bool(true, "iFVG", group = GRP_ZONES, inline = "kinds")
+swingLenInput      = input.int(3, "Structure Swing Length", minval = 1, maxval = 10, group = GRP_ZONES,
+     tooltip = "Panel candles required on each side of a swing high / low.\nA close beyond the last confirmed swing is a break of structure (BOS): it sets the trend and confirms order blocks (OB+).\n• Higher = fewer, more significant breaks\n• Lower = more breaks, faster trend changes\n• Recommended: 2-5")
+showEarlyObInput   = input.bool(true, "Early Order Blocks (before BOS)", group = GRP_ZONES,
+     tooltip = "Also mark order blocks that have no BOS yet: a new extreme is taken, then a close beyond the last opposite candle within 3 candles.\nThey are labeled OB with a dashed border and become OB+ with a solid border after a BOS of the same move.\nAn early order block scores 1 point lower.")
+sweepLookbackInput = input.int(10, "  └ Extreme Lookback (panel candles)", minval = 2, maxval = 50, group = GRP_ZONES,
+     tooltip = "The early order block must take the low / high of this many previous candles. Also used for the 'sweep' mark.\n• Higher = fewer, more significant blocks\n• Lower = more blocks at minor extremes\n• Recommended: 8-20")
+earlyImpulseInput  = input.float(0.5, "  └ Early OB Impulse (×ATR)", minval = 0.0, maxval = 5.0, step = 0.1, group = GRP_ZONES,
+     tooltip = "Minimum distance from the extreme wick to the close of the engulfing candle, in ATR of the panel timeframe.\n• Higher = fewer, stronger early blocks\n• Lower = more blocks, more noise\n• Recommended: 0.5-1.0")
+minObBodyInput     = input.float(0.7, "OB+ Impulse (×ATR)", minval = 0.0, maxval = 5.0, step = 0.1, group = GRP_ZONES,
+     tooltip = "Minimum body of the strongest candle in the move that broke the structure, in ATR of the panel timeframe.\n• Higher = fewer, stronger blocks\n• Lower = more blocks, more noise\n• Recommended: 0.5-1.2")
+maxObHeightInput   = input.float(1.5, "Max OB Height (×ATR)", minval = 0.2, maxval = 10.0, step = 0.1, group = GRP_ZONES,
+     tooltip = "Taller order blocks are not created. ATR is taken at the moment the block appears.\n• Higher = allows wide blocks with distant invalidation\n• Lower = only compact blocks\n• Recommended: 1.0-2.5")
+obBoundsInput      = input.string(OB_WHOLE, "OB Bounds", options = [OB_WHOLE, OB_BODY], group = GRP_ZONES,
+     tooltip = "Which part of the candle forms the zone. The far edge always covers the extreme wick of the reversal.\n• Whole candle: near edge at the wick\n• Body + far wick: near edge at the candle body, narrower zone")
+minFvgSizeInput    = input.float(0.1, "Min FVG Size (×ATR)", minval = 0.0, maxval = 3.0, step = 0.05, group = GRP_ZONES,
+     tooltip = "Smaller imbalances are ignored. 0 = every gap.\n• Higher = fewer, larger imbalances\n• Lower = more small ones\n• Recommended: 0.05-0.3")
+fvgMitigationInput = input.string(MIT_BODY, "FVG Is Used When", options = [MIT_BODY, MIT_TOUCH, MIT_HALF, MIT_FULL], group = GRP_ZONES,
+     tooltip = "When an imbalance is considered used and removed (or turned into an iFVG):\n• Body: a panel candle closed below a bullish or above a bearish imbalance; wicks are ignored\n• Wick: touch: the first touch of the near edge\n• Wick: 50%: a wick reached the middle\n• Wick: full zone: a wick passed the whole zone")
+maxZoneAgeInput    = input.int(150, "Zone Lifetime (panel candles)", minval = 20, maxval = 500, group = GRP_ZONES,
+     tooltip = "Zones older than this are removed. Age also lowers the strength score by up to 1 point.\n• Higher = old zones stay longer\n• Lower = only recent zones\n• Recommended: 100-200")
+minScoreInput      = input.float(4.0, "Min Zone Strength (0-10)", minval = 0.0, maxval = 10.0, step = 0.5, group = GRP_ZONES,
+     tooltip = "Weaker zones are hidden and do not take part in confluence. The score never depends on the current price:\n• Impulse: 0-4 (0.5 to 2 ATR)\n• Freshness: 3 minus 1 per touch, touches are counted by panel candles\n• Agreement with the panel trend: 0-2\n• Age: 0-1\n• Early order block: minus 1\nHigher = fewer, stronger zones. Lower = more zones. Recommended: 4-6. The weights are fixed by hand; check them with the Stats section.")
+maxZonesInput      = input.int(3, "OB / FVG per Side", minval = 1, maxval = 8, group = GRP_ZONES,
+     tooltip = "The strongest bullish and the strongest bearish zones shown in each panel.\n• Higher = more zones on screen\n• Lower = cleaner panels\n• Recommended: 3-5")
+maxIfvgInput       = input.int(2, "iFVG per Side", minval = 1, maxval = 8, group = GRP_ZONES,
+     tooltip = "Separate limit, so iFVG never push FVG and order blocks out of the panel.\n• Higher = more iFVG on screen\n• Lower = cleaner panels\n• Recommended: 1-3")
+
+// ── Confluence ──
+showConfInput   = input.bool(true, "Show Confluence Zones", group = GRP_CONF,
+     tooltip = "Boxes on the chart where zones of the panels overlap. The label shows a 0-10 score and the zones involved:\n• 0.6 × strength of the best zone\n• +2 both timeframes\n• +1 order block and FVG together\n• +1 untouched liquidity nearby\niFVG are not included. The box is drawn from the bar where the last of the zones formed.")
+needBothInput   = input.bool(true, "Require Both Timeframes", group = GRP_CONF,
+     tooltip = "On: zones of both panels must overlap.\nOff: any two factors are enough, for example an order block and nearby liquidity.")
+maxConfInput    = input.int(3, "Max Confluence Zones", minval = 1, maxval = 8, group = GRP_CONF,
+     tooltip = "The highest scores are shown; overlapping zones are reduced to one.\n• Higher = more boxes on the chart\n• Lower = only the best ones\n• Recommended: 2-4")
+confLengthInput = input.int(150, "Box Length (bars)", minval = 10, maxval = 450, group = GRP_CONF,
+     tooltip = "How far back from the last bar a confluence box may start.\n• Higher = longer boxes\n• Lower = less of the chart is covered\n• Recommended: 100-200")
+
+// ── Liquidity ──
+showLiqInput     = input.bool(true, "Show Liquidity Pools", group = GRP_LIQ,
+     tooltip = "Untouched swing levels on the chart timeframe:\n• BSL: liquidity above highs\n• SSL: liquidity below lows\nThe last sweeps are marked with ✕.")
+pivotLenInput    = input.int(8, "Swing Length (chart bars)", minval = 2, maxval = 50, group = GRP_LIQ,
+     tooltip = "Bars required on each side of a swing. A pool appears this many bars after the swing.\n• Higher = fewer, more significant pools\n• Lower = more pools, closer together\n• Recommended: 5-15")
+equalTolInput    = input.float(0.15, "Equal High / Low Tolerance (×ATR)", minval = 0.0, maxval = 1.0, step = 0.05, group = GRP_LIQ,
+     tooltip = "Untouched levels closer than this are merged into one pool: EQH / EQL ×2, ×3. The line gets thicker with each level.\n• Higher = more merging\n• Lower = only near-identical levels are merged\n• Recommended: 0.1-0.25")
+sweepBarsInput   = input.int(2, "Return Within (bars)", minval = 1, maxval = 10, group = GRP_LIQ,
+     tooltip = "A level pierced and closed back within this many bars is a sweep; otherwise it is a breakout and the pool is removed. Also applies to key levels.\n• Higher = slower returns still count as sweeps\n• Lower = only fast returns\n• Recommended: 1-3")
+maxLevelsInput   = input.int(4, "Levels per Side", minval = 1, maxval = 15, group = GRP_LIQ,
+     tooltip = "The nearest untouched pools above and below price.\n• Higher = more levels on the chart\n• Lower = only the closest ones\n• Recommended: 3-5")
+liqLookbackInput = input.int(1000, "Lookback (bars)", minval = 100, maxval = 5000, group = GRP_LIQ,
+     tooltip = "Older pools are removed.\n• Higher = distant old levels are kept\n• Lower = only recent levels\n• Recommended: 500-2000")
+maxSweptInput    = input.int(3, "Recent Sweeps", minval = 0, maxval = 15, group = GRP_LIQ,
+     tooltip = "How many of the latest swept pools stay marked, within the last 200 bars. 0 = none.\n• Higher = more sweep marks\n• Lower = cleaner chart\n• Recommended: 2-5")
+
+// ── Key levels ──
+showDayInput    = input.bool(true, "PDH / PDL", group = GRP_KEYS, inline = "days",
+     tooltip = "Previous day and previous week high / low. Hidden when the chart timeframe is not lower than the period.")
+showWeekInput   = input.bool(true, "PWH / PWL", group = GRP_KEYS, inline = "days")
+showAsiaInput   = input.bool(true, "Asia", group = GRP_KEYS, inline = "asia",
+     tooltip = "High and low of the last completed Asia session, in the session time zone. Charts up to 1H.")
+asiaSessInput   = input.session("0000-0800", "", group = GRP_KEYS, inline = "asia")
+showLondonInput = input.bool(true, "London", group = GRP_KEYS, inline = "london",
+     tooltip = "High and low of the last completed London session, in the session time zone. Charts up to 1H.")
+londonSessInput = input.session("0800-1300", "", group = GRP_KEYS, inline = "london")
+sessTzInput     = input.string("Europe/London", "Session Time Zone", options = ["Europe/London", "UTC", "America/New_York", "Europe/Moscow", "Asia/Tokyo"], group = GRP_KEYS,
+     tooltip = "Time zone of both session ranges above. Daylight saving time is handled automatically.")
+showBrokenInput = input.bool(false, "Show Broken Levels", group = GRP_KEYS,
+     tooltip = "Keep key levels on the chart after a breakout, dotted and dimmed.\nOff: a broken level disappears.")
+
+// ── SWP ──
+showSwpPanelInput = input.bool(true, "In Panels", group = GRP_SWP, inline = "where",
+     tooltip = "SWP: a candle takes the last swing with its wick but opens and closes inside.\nA close beyond the opposite pullback level locks the mark. A close beyond the swing, a new SWP of the same side or 500 candles without a lock remove it, so history looks better than real time.\n• In Panels: calculated on the panel timeframe itself\n• On Chart: chart timeframe; off by default to avoid duplicates with a separate SWP indicator")
+showSwpChartInput = input.bool(false, "On Chart", group = GRP_SWP, inline = "where")
+swpLenInput       = input.int(1, "SWP Swing Length", minval = 1, maxval = 50, group = GRP_SWP,
+     tooltip = "Candles to the left of the swing; one candle is always required to the right.\n• Higher = fewer, more significant marks\n• Lower = more marks\n• Recommended: 1-5")
+showSwpBullInput  = input.bool(true, "Bullish", group = GRP_SWP, inline = "sides",
+     tooltip = "Which sides are marked:\n• Bullish: a low was swept\n• Bearish: a high was swept")
+showSwpBearInput  = input.bool(true, "Bearish", group = GRP_SWP, inline = "sides")
+showSwpLineInput  = input.bool(true, "Swing Line", group = GRP_SWP, inline = "lines",
+     tooltip = "Lines of each mark:\n• Swing Line: the swept swing, solid\n• Pullback Line: the level whose break locks the mark, dotted")
+showSwpBackInput  = input.bool(true, "Pullback Line", group = GRP_SWP, inline = "lines")
+
+// ── Swing reversal ──
+showRevPanelInput = input.bool(true, "In Panels", group = GRP_REV, inline = "where",
+     tooltip = "▼: the previous candle closed higher, the current one closes below it, and one of the two holds the highest high of the period. ▲ is mirrored.\n• In Panels: panel candles\n• On Chart: chart timeframe\nWhen an SWP sits on the same panel candle, both are shown in one label.")
+showRevChartInput = input.bool(true, "On Chart", group = GRP_REV, inline = "where")
+revLenInput       = input.int(5, "Reversal Period", minval = 1, maxval = 20, group = GRP_REV,
+     tooltip = "Candles in which the high / low must be the extreme.\n• Higher = fewer signals\n• Lower = more signals, more noise\n• Recommended: 5-10")
+tintPanelInput    = input.bool(true, "Tint Panel Candles", group = GRP_REV,
+     tooltip = "Color the panel candles that carry a reversal signal.")
+tintChartInput    = input.bool(false, "Color Candles", group = GRP_REV,
+     tooltip = "Tint chart candles that carry a reversal signal. Off by default: it may conflict with other indicators that color candles.")
+
+// ── Moving average ──
+showMa1Input = input.bool(true, "Panel 1", group = GRP_MA, inline = "ma1",
+     tooltip = "Moving average of Panel 1: on / off, type, length in panel candles. Calculated from the closes of the panel timeframe: the same line as on a chart of that timeframe.\nTypes:\n• EMA: recent closes weigh more, reacts faster\n• SMA: all closes weigh the same\n• WMA: weights grow evenly towards the last close\n• RMA: the slowest and smoothest, also known as SMMA\n• HMA: the fastest, may overshoot price turns\nLength:\n• Higher = smoother and slower line\n• Lower = follows price more closely\n• Recommended: 21 for the short-term trend, 50 or 200 for the main one\nThe last segment belongs to the forming candle and moves until it closes. If the symbol has too few candles, the line is not drawn.")
+ma1TypeInput = input.string(MA_EMA, "", options = [MA_EMA, MA_SMA, MA_WMA, MA_RMA, MA_HMA], group = GRP_MA, inline = "ma1")
+ma1LenInput  = input.int(21, "", minval = 2, maxval = 500, group = GRP_MA, inline = "ma1")
+showMa2Input = input.bool(true, "Panel 2", group = GRP_MA, inline = "ma2",
+     tooltip = "Moving average of Panel 2: on / off, type, length in panel candles. Types and length work the same way as for Panel 1.")
+ma2TypeInput = input.string(MA_EMA, "", options = [MA_EMA, MA_SMA, MA_WMA, MA_RMA, MA_HMA], group = GRP_MA, inline = "ma2")
+ma2LenInput  = input.int(21, "", minval = 2, maxval = 500, group = GRP_MA, inline = "ma2")
+
+// ── Visual ──
+themeInput         = input.string("Auto", "Theme", options = ["Auto", "Dark", "Light"], group = GRP_VISUAL,
+     tooltip = "Chart color theme.\n• Auto: detects from chart background\n• Dark: optimized for dark backgrounds\n• Light: optimized for light/white backgrounds")
+zoneStyleInput     = input.string(STYLE_MIN, "Zone Style", options = [STYLE_MIN, STYLE_GRAY, STYLE_COLOR], group = GRP_VISUAL,
+     tooltip = "Look of the panel zones:\n• Minimal: dotted FVG / iFVG in their own color, indigo order blocks\n• Labeled (gray): muted FVG and iFVG, indigo order blocks\n• Colored: filled with the colors below\nOrder block border: solid = confirmed by BOS, dashed = early.")
+showZoneTagsInput  = input.bool(true, "Show Zone Labels", group = GRP_VISUAL,
+     tooltip = "Text inside the zones: OB, OB+, FVG, iFVG and marks:\n• sweep: the block took liquidity\n• FVG: the impulse left an imbalance\n• V: strong FVG, see Show V Mark\n• ✓: already touched\nZones at almost the same price share one label.")
+showZoneInfoInput  = input.bool(false, "Show Strength & Prices", group = GRP_VISUAL,
+     tooltip = "Label to the right of each zone: side, strength score and price range. Hover it for impulse, touches and age.\nIncrease Gap Between Panels to about 45 when it is on.")
+showMidlineInput   = input.bool(true, "Show Zone Midlines", group = GRP_VISUAL,
+     tooltip = "Dotted line through the middle (50%) of each zone.")
+showVMarkInput     = input.bool(true, "Show V Mark", group = GRP_VISUAL,
+     tooltip = "Mark an FVG with V when its impulse candle has the color of the gap and the closing candle the opposite one. A visual mark only, it does not change the score.")
+labelFontSizeInput = input.string("Small", "Label Size", options = ["Small", "Normal", "Large", "Huge"], group = GRP_VISUAL,
+     tooltip = "Font size of zone, level, confluence and SWP labels.")
+showPreviewInput   = input.bool(false, "Show Live Preview (repaints)", group = GRP_VISUAL,
+     tooltip = "⚠️ Draw SWP and ▲▼ on candles that are not closed yet, in the panels and on the chart. They may appear and disappear before the close; on a 4H panel this can last up to four hours.\nOff: only closed candles are used. Zones are built and alerts are sent on closed candles in either mode.")
+showWatermarkInput = input.bool(true, "Show Watermark", group = GRP_VISUAL,
+     tooltip = "Display 'WillyAlgoTrader' watermark on chart.")
+
+// ── Dashboard ──
+showDashInput      = input.bool(true, "Show Dashboard", group = GRP_DASH,
+     tooltip = "Sectioned information table: trend of both panels, current state and the nearest levels.")
+dashPosInput       = input.string("Top Right", "Dashboard Position", options = ["Top Left", "Top Right", "Bottom Left", "Bottom Right", "Middle Right"], group = GRP_DASH,
+     tooltip = "Corner of the chart for the dashboard.\nIf it covers a panel, scroll the chart to leave free space on the right or choose another corner.")
+dashFontSizeInput  = input.string("Small", "Dashboard Font Size", options = ["Small", "Normal", "Large", "Huge"], group = GRP_DASH,
+     tooltip = "Font size for the dashboard table. Section dividers and the\nversion footer render one step smaller to preserve hierarchy.")
+showMarketSecInput = input.bool(true, "  ├ Market section", group = GRP_DASH,
+     tooltip = "Trend of both panels, timeframe, price position and confluence strength.")
+showLevelsSecInput = input.bool(true, "  ├ Levels section", group = GRP_DASH,
+     tooltip = "Nearest demand and supply confluence zones, nearest untouched BSL and SSL.")
+showStatsSecInput  = input.bool(false, "  └ Stats section", group = GRP_DASH,
+     tooltip = "Checks whether stronger zones react more often. After the first touch of an order block or FVG: did price travel the same distance away from the zone before going through it?\nDistance = zone height, at least 0.5 ATR of the panel. Random price movement gives about 45%, so only a clearly higher value means something.\nSpread and fees are not included. Resets on chart reload.")
+
+// ── Alerts ──
+webhookInput     = input.bool(false, "Webhook JSON Format", group = GRP_ALERT,
+     tooltip = "Send ALL alerts as JSON for webhook integrations.\nOff: human-readable text.\nCreate one alert with the condition 'Any alert() function call'. Alerts for price entering a confluence zone are always sent.")
+alertSweepInput  = input.bool(true, "Alert on EQH / EQL & Key Level Sweeps", group = GRP_ALERT,
+     tooltip = "Equal highs / lows and PDH, PDL, PWH, PWL, Asia, London levels: pierced and closed back.")
+alertSwingInput  = input.bool(false, "Alert on Single Swing Sweeps", group = GRP_ALERT,
+     tooltip = "Sweeps of ordinary BSL / SSL pools. May be frequent on low timeframes.")
+alertSwpInput    = input.bool(false, "Alert on Panel SWP", group = GRP_ALERT,
+     tooltip = "A new SWP on a panel timeframe, sent once its candle is closed. Requires SWP In Panels.")
+alertZoneInput   = input.bool(false, "Alert on Used Zones", group = GRP_ALERT,
+     tooltip = "An order block was broken or an imbalance was used on a panel timeframe.")
+
+// ── Colors ──
+bullColorInput    = input.color(#26A69A, "Bull", inline = "clr", group = GRP_COLORS,
+     tooltip = "Fill and border of bullish and bearish confluence zones.")
+bearColorInput    = input.color(#EF5350, "Bear", inline = "clr", group = GRP_COLORS)
+candleUpInput     = input.color(#9598A1, "Candle Up", inline = "candles", group = GRP_COLORS,
+     tooltip = "Rising and falling candles of the panels.")
+candleDownInput   = input.color(#5D606B, "Down", inline = "candles", group = GRP_COLORS)
+maColorInput      = input.color(#2196F3, "Moving Average", group = GRP_COLORS,
+     tooltip = "Moving average line of the panels and its label.")
+fvgBullInput      = input.color(#388E3C, "FVG Bull", inline = "fvg", group = GRP_COLORS,
+     tooltip = "Imbalances. Used by the Minimal and Colored zone styles.")
+fvgBearInput      = input.color(#CC1818, "Bear", inline = "fvg", group = GRP_COLORS)
+ifvgBullInput     = input.color(#9C27B0, "iFVG Bull", inline = "ifvg", group = GRP_COLORS,
+     tooltip = "Inverted imbalances. Used by the Minimal and Colored zone styles.")
+ifvgBearInput     = input.color(#FF9800, "Bear", inline = "ifvg", group = GRP_COLORS)
+obBullInput       = input.color(#1565C0, "OB Bull", inline = "ob", group = GRP_COLORS,
+     tooltip = "Order blocks. Used by the Colored zone style only; the other styles draw them in indigo.")
+obBearInput       = input.color(#795548, "Bear", inline = "ob", group = GRP_COLORS)
+bslColorInput     = input.color(#EF5350, "BSL", inline = "liq", group = GRP_COLORS,
+     tooltip = "Lines and labels of liquidity pools and key levels.")
+sslColorInput     = input.color(#26A69A, "SSL", inline = "liq", group = GRP_COLORS)
+keyColorInput     = input.color(#AB47BC, "Key Levels", inline = "liq", group = GRP_COLORS)
+swpBullInput      = input.color(#089981, "SWP Bull", inline = "swp", group = GRP_COLORS,
+     tooltip = "SWP labels and lines.")
+swpBearInput      = input.color(#F23645, "Bear", inline = "swp", group = GRP_COLORS)
+revUpInput        = input.color(#4CAF50, "Reversal ▲", inline = "rev", group = GRP_COLORS,
+     tooltip = "Reversal triangles and the tint of their candles.")
+revDownInput      = input.color(#FF5252, "▼", inline = "rev", group = GRP_COLORS)
+tintUpInput       = input.color(#4CAF50, "Candle ▲", inline = "rev", group = GRP_COLORS)
+tintDownInput     = input.color(#FFEB3B, "▼", inline = "rev", group = GRP_COLORS)
+
+// ══════════════════════════════════════════════════════════
+// INPUT VALIDATION
+// ══════════════════════════════════════════════════════════
+if barstate.isfirst
+    if showPanel1Input and showPanel2Input and timeframe.in_seconds(tf1Input) >= timeframe.in_seconds(tf2Input)
+        runtime.error("Panel 2 timeframe must be higher than Panel 1 timeframe")
+
+// ══════════════════════════════════════════════════════════
+// 4. THEME DETECTION & COLORS
+// ══════════════════════════════════════════════════════════
+isDark = switch themeInput
+    "Dark"  => true
+    "Light" => false
+    =>         color.r(chart.bg_color) < 128
+
+TEXT_COLOR     = isDark ? #E0E0E0 : #1A1A1A
+TEXT_MUTED     = isDark ? color.new(#9E9E9E, 0) : color.new(#757575, 0)
+BULL_TEXT      = isDark ? #00E676 : #00A152
+BEAR_TEXT      = isDark ? #FF5252 : #D32F2F
+NEUTRAL_TEXT   = isDark ? #FFEB3B : #F57F17
+TABLE_BG       = isDark ? color.new(#131722, 5) : color.new(#FFFFFF, 5)
+TABLE_BORDER   = isDark ? color.new(#2A2E39, 0) : color.new(#D0D0D0, 0)
+TABLE_ROW_ALT  = isDark ? color.new(#1C2030, 0) : color.new(#F0F4F8, 0)
+HEADER_BG      = isDark ? color.new(#0D47A1, 0) : color.new(#1565C0, 0)
+HEADER_BG_BULL = color.new(#0F6E56, 0)
+HEADER_BG_BEAR = color.new(#A32D2D, 0)
+HEADER_TEXT    = #FFFFFF
+LINE_SUBTLE    = isDark ? color.new(#666666, 0) : color.new(#999999, 0)
+WM_COLOR       = isDark ? color.new(#FFFFFF, 80) : color.new(#000000, 80)
+NO_COLOR       = color.new(#000000, 100)
+
+// ── Zone palette ──
+ZONE_MIDLINE   = isDark ? color.new(#B0BEC5, 50) : color.new(#000000, 60)
+ZONE_GRAY_LINE = isDark ? color.new(#9E9E9E, 45) : color.new(#787B86, 40)
+ZONE_GRAY_FILL = isDark ? color.new(#9E9E9E, 93) : color.new(#787B86, 94)
+ZONE_GRAY_TEXT = isDark ? #B0B0B0 : #5D606B
+ZONE_OB_LINE   = isDark ? color.new(#7986CB, 55) : color.new(#3F51B5, 55)
+ZONE_OB_FILL   = isDark ? color.new(#7986CB, 95) : color.new(#3F51B5, 96)
+ZONE_OB_TEXT   = isDark ? #9FA8DA : #303F9F
+ZONE_INV_LINE  = isDark ? color.new(#BCAAA4, 40) : color.new(#8D6E63, 30)
+ZONE_INV_FILL  = isDark ? color.new(#BCAAA4, 92) : color.new(#8D6E63, 92)
+ZONE_INV_TEXT  = isDark ? #D7CCC8 : #6D4C41
+
+// ══════════════════════════════════════════════════════════
+// 5. TYPES & FUNCTIONS
+// ══════════════════════════════════════════════════════════
+type Candle
+    float o
+    float h
+    float l
+    float c
+    int   num
+    int   bar
+    int   openTime
+    float ma
+
+type Zone
+    float top
+    float bot
+    bool  isBull
+    bool  isOb
+    int   src
+    int   num
+    int   bar
+    float impulse
+    bool  isConfirmed = true
+    int   touches = 0
+    int   lastHit = -10
+    bool  isSweep = false
+    bool  hasGap = false
+    bool  hasV = false
+    int   born = 0
+    bool  isInverse = false
+    int   drawNum = 0
+
+type Trial
+    bool  isBull
+    float stop
+    float target
+    int   slot
+
+type ZoneStats
+    array<Trial> trials
+    array<int>   totals
+    array<int>   wins
+
+type Engine
+    int   src
+    array<Candle> bars
+    array<Zone>   zones
+    Candle live
+    int   count = 0
+    float atr
+    float prevClose
+    float swHigh
+    int   swHighNum
+    bool  isHighOn = false
+    float swLow
+    int   swLowNum
+    bool  isLowOn = false
+    int   trend = 0
+    int   usedZones = 0
+
+// state: 0 = untouched, 1 = swept, 2 = broken
+type Pool
+    float  price
+    bool   isHigh
+    int    bar
+    string name
+    int    hits = 1
+    int    state = 0
+    int    pierceBar
+    int    endBar
+
+type SessionRange
+    bool  wasOn = false
+    float hi
+    float lo
+    int   bar
+
+// Times are candle open times of the mark's own timeframe, bar indexes for the chart timeframe
+type SwpMark
+    int   id
+    float level
+    int   levelAt
+    float back
+    int   backAt
+    float extreme
+    int   endAt
+    bool  isLocked
+
+type SwpBook
+    array<SwpMark> old
+    SwpMark last
+    int sentId = -1
+
+type ConfZone
+    float  top
+    float  bot
+    bool   isBull
+    float  score
+    int    left
+    string tag
+
+type LevelRow
+    float  price
+    bool   isHigh
+    int    bar
+    string txt
+    color  clr
+    int    hits
+    int    state
+
+type Canvas
+    array<box>   boxes
+    array<line>  lines
+    array<label> labels
+    int boxPos = 0
+    int linePos = 0
+    int labelPos = 0
+
+// ── Formatting ──
+clamp(float v, float lo, float hi) =>
+    math.max(lo, math.min(hi, v))
+
+fmtPrice(float v) =>
+    na(v) ? "—" : str.tostring(v, format.mintick)
+
+fmtLevel(float level, float ref) =>
+    na(level) or na(ref) or ref == 0 ? "—" : fmtPrice(level) + " (" + (level >= ref ? "+" : "") + str.tostring((level - ref) / ref * 100.0, "#.##") + "%)"
+
+sizeFromString(string s) =>
+    s == "Tiny" ? size.tiny : s == "Small" ? size.small : s == "Normal" ? size.normal : s == "Large" ? size.large : s == "Huge" ? size.huge : size.small
+
+sizeDownFromString(string s) =>
+    s == "Tiny" ? size.tiny : s == "Small" ? size.tiny : s == "Normal" ? size.small : s == "Large" ? size.normal : s == "Huge" ? size.large : size.tiny
+
+// Text in a user color: darker on light charts, lighter on dark charts
+readableColor(color c) =>
+    float target = isDark ? 255.0 : 0.0
+    color.rgb(color.r(c) + (target - color.r(c)) * 0.35, color.g(c) + (target - color.g(c)) * 0.35, color.b(c) + (target - color.b(c)) * 0.35, color.t(c))
+
+tfName(string tf) =>
+    int    sec = timeframe.in_seconds(tf)
+    string res = tf
+    if sec < 60
+        res := str.tostring(sec) + "s"
+    else if sec < SEC_HOUR or (sec < SEC_DAY and sec % SEC_HOUR != 0)
+        res := str.tostring(int(sec / 60)) + "m"
+    else if sec < SEC_DAY
+        res := str.tostring(int(sec / SEC_HOUR)) + "H"
+    res
+
+isPanelTfValid(string tf) =>
+    int sec      = timeframe.in_seconds(tf)
+    int chartSec = timeframe.in_seconds()
+    sec >= chartSec and (sec >= SEC_DAY or sec % chartSec == 0)
+
+joinItem(string list, string item) =>
+    list == "" ? item : list + ", " + item
+
+// ── Zone engine ──
+scoreZone(Engine e, Zone z) =>
+    float impulsePart = clamp((z.impulse - 0.5) / 1.5, 0.0, 1.0) * 4.0
+    float freshPart   = math.max(0.0, 3.0 - z.touches)
+    float trendPart   = 1.0 + (z.isBull ? 1.0 : -1.0) * e.trend
+    float agePart     = clamp(1.0 - (e.count - z.num) / maxZoneAgeInput, 0.0, 1.0)
+    math.max(0.0, impulsePart + freshPart + trendPart + agePart - (z.isConfirmed ? 0.0 : 1.0))
+
+addZone(Engine e, Zone z) =>
+    bool isDuplicate = false
+    int  total       = e.zones.size()
+    if total > 0
+        for i = total - 1 to 0
+            Zone q = e.zones.get(i)
+            if q.isBull == z.isBull and q.isOb == z.isOb and q.isInverse == z.isInverse
+                // One candle can invert several imbalances: their source candles differ
+                if z.isInverse ? q.drawNum == z.drawNum : q.num == z.num
+                    q.isConfirmed := q.isConfirmed or z.isConfirmed
+                    q.hasGap      := q.hasGap or z.hasGap
+                    isDuplicate   := true
+                    break
+                float overlap = math.min(q.top, z.top) - math.max(q.bot, z.bot)
+                // A small gap inside a large one must not replace it
+                float refHeight = z.isOb ? math.min(q.top - q.bot, z.top - z.bot) : math.max(q.top - q.bot, z.top - z.bot)
+                if overlap > 0 and overlap >= refHeight * MERGE_SHARE
+                    if z.isConfirmed and not q.isConfirmed
+                        z.touches := math.max(z.touches, q.touches)
+                        z.lastHit := q.lastHit
+                    e.zones.remove(i)
+    if not isDuplicate
+        e.zones.push(z)
+        if e.zones.size() > ZONE_CAP
+            e.zones.shift()
+    not isDuplicate
+
+hasTakenLiquidity(Engine e, bool isBull, int src, float extreme) =>
+    bool res = src > 0
+    if src > 0
+        for i = src - 1 to math.max(0, src - sweepLookbackInput)
+            Candle q = e.bars.get(i)
+            if isBull ? q.l <= extreme : q.h >= extreme
+                res := false
+                break
+    res
+
+hasLegGap(Engine e, bool isBull, int src) =>
+    bool res  = false
+    int  last = e.bars.size() - 1
+    if last - 2 >= src
+        for i = src to last - 2
+            Candle a = e.bars.get(i)
+            Candle b = e.bars.get(i + 2)
+            if isBull ? b.l > a.h : b.h < a.l
+                res := true
+                break
+    res
+
+// Confirmed order block: last opposite candle before the impulse that broke the structure
+findBosBlock(Engine e, bool isBull, int pivotNum, float atrPrev) =>
+    int last   = e.bars.size() - 1
+    int first  = math.max(0, last - (e.count - pivotNum))
+    int origin = first
+    for i = first to last
+        Candle c = e.bars.get(i)
+        Candle b = e.bars.get(origin)
+        if isBull ? c.l <= b.l : c.h >= b.h
+            origin := i
+    int src = origin
+    for i = origin to math.max(0, origin - ORIGIN_BACK)
+        Candle c = e.bars.get(i)
+        if isBull ? c.c < c.o : c.c > c.o
+            src := i
+            break
+    float body = 0.0
+    for i = origin to last
+        Candle c = e.bars.get(i)
+        body := math.max(body, isBull ? c.c - c.o : c.o - c.c)
+    Candle s        = e.bars.get(src)
+    Candle x        = e.bars.get(origin)
+    Candle breakBar = e.bars.get(last)
+    bool   isWhole  = obBoundsInput == OB_WHOLE
+    float  top      = isBull ? (isWhole ? s.h : math.max(s.o, s.c)) : math.max(s.h, x.h)
+    float  bot      = isBull ? math.min(s.l, x.l) : (isWhole ? s.l : math.min(s.o, s.c))
+    bool   isClear  = isBull ? breakBar.c > top : breakBar.c < bot
+    if src < last and isClear and top > bot and top - bot <= maxObHeightInput * atrPrev and atrPrev > 0 and body >= minObBodyInput * atrPrev
+        Zone z = Zone.new(top, bot, isBull, true, e.src, s.num, s.bar, body / atrPrev)
+        z.isSweep := hasTakenLiquidity(e, isBull, src, isBull ? bot : top)
+        z.hasGap  := hasLegGap(e, isBull, src)
+        z.born    := e.count
+        addZone(e, z)
+    src
+
+// Early order block: a new extreme, then a close beyond the last opposite candle
+findEarlyBlock(Engine e, float atrPrev) =>
+    int    last   = e.bars.size() - 1
+    Candle c      = e.bars.get(last)
+    bool   isBull = c.c > c.o
+    int    src    = -1
+    if c.c != c.o and last >= EARLY_BARS
+        for i = last - 1 to last - EARLY_BARS
+            Candle q = e.bars.get(i)
+            if isBull ? q.c < q.o : q.c > q.o
+                src := i
+                break
+    if src > 0 and atrPrev > 0
+        Candle s       = e.bars.get(src)
+        bool   isFirst = isBull ? c.c > s.h : c.c < s.l
+        float  extreme = isBull ? s.l : s.h
+        for i = src + 1 to last
+            Candle q = e.bars.get(i)
+            extreme := isBull ? math.min(extreme, q.l) : math.max(extreme, q.h)
+            if i < last and (isBull ? q.c > s.h : q.c < s.l)
+                isFirst := false
+        bool  isTaken = hasTakenLiquidity(e, isBull, src, extreme)
+        bool  isWhole = obBoundsInput == OB_WHOLE
+        float top     = isBull ? (isWhole ? s.h : math.max(s.o, s.c)) : extreme
+        float bot     = isBull ? extreme : (isWhole ? s.l : math.min(s.o, s.c))
+        float move    = math.abs(c.c - extreme)
+        if isFirst and isTaken and top > bot and top - bot <= maxObHeightInput * atrPrev and move >= earlyImpulseInput * atrPrev
+            Zone z = Zone.new(top, bot, isBull, true, e.src, s.num, s.bar, move / atrPrev, false)
+            z.isSweep := true
+            z.hasGap  := hasLegGap(e, isBull, src)
+            z.born    := e.count
+            addZone(e, z)
+    src
+
+confirmEarlyBlocks(Engine e, bool isBull, int pivotNum) =>
+    if e.zones.size() > 0
+        for z in e.zones
+            if z.isOb and z.isBull == isBull and z.num >= pivotNum
+                z.isConfirmed := true
+    pivotNum
+
+removeUsedZones(Engine e, Candle c, float atrPrev) =>
+    array<Zone> inverted = array.new<Zone>()
+    if e.zones.size() > 0
+        for i = e.zones.size() - 1 to 0
+            Zone z      = e.zones.get(i)
+            bool isUsed = z.isBull ? c.c < z.bot : c.c > z.top
+            if isUsed
+                e.usedZones += 1
+                if showIfvgInput and not z.isOb and not z.isInverse
+                    Zone inv = Zone.new(z.top, z.bot, not z.isBull, false, e.src, e.count, c.bar, atrPrev > 0 ? math.abs(c.c - c.o) / atrPrev : 0.0)
+                    inv.isInverse := true
+                    inv.drawNum   := z.num
+                    inverted.push(inv)
+            if isUsed or e.count - z.num > maxZoneAgeInput
+                e.zones.remove(i)
+    if inverted.size() > 0
+        for i = inverted.size() - 1 to 0
+            addZone(e, inverted.get(i))
+    e.zones.size()
+
+findGaps(Engine e, Candle c, float atrPrev) =>
+    int total = e.bars.size()
+    if total >= 3
+        Candle a = e.bars.get(total - 3)
+        Candle m = e.bars.get(total - 2)
+        // The gap right after an order block candle is visible one candle later
+        if e.zones.size() > 0
+            for z in e.zones
+                if z.isOb and z.born == e.count - 1 and (z.isBull ? c.l > a.h : c.h < a.l)
+                    z.hasGap := true
+        if showFvgInput and atrPrev > 0
+            float impulse = math.abs(m.c - m.o) / atrPrev
+            if c.l > a.h and c.l - a.h >= minFvgSizeInput * atrPrev
+                Zone up = Zone.new(c.l, a.h, true, false, e.src, m.num, m.bar, impulse)
+                up.hasV := m.c > m.o and c.c < c.o
+                addZone(e, up)
+            if c.h < a.l and a.l - c.h >= minFvgSizeInput * atrPrev
+                Zone down = Zone.new(a.l, c.h, false, false, e.src, m.num, m.bar, impulse)
+                down.hasV := m.c < m.o and c.c > c.o
+                addZone(e, down)
+    total
+
+updateSwings(Engine e) =>
+    int total = e.bars.size()
+    if total >= swingLenInput * 2 + 1
+        int    pivot  = total - 1 - swingLenInput
+        Candle v      = e.bars.get(pivot)
+        bool   isHigh = true
+        bool   isLow  = true
+        for i = 1 to swingLenInput
+            Candle leftBar  = e.bars.get(pivot - i)
+            Candle rightBar = e.bars.get(pivot + i)
+            if leftBar.h > v.h or rightBar.h >= v.h
+                isHigh := false
+            if leftBar.l < v.l or rightBar.l <= v.l
+                isLow := false
+        if isHigh
+            e.swHigh    := v.h
+            e.swHighNum := v.num
+            e.isHighOn  := true
+        if isLow
+            e.swLow    := v.l
+            e.swLowNum := v.num
+            e.isLowOn  := true
+    total
+
+closeCandle(Engine e) =>
+    Candle c       = e.live
+    float  trRaw   = na(e.prevClose) ? c.h - c.l : math.max(c.h - c.l, math.max(math.abs(c.h - e.prevClose), math.abs(c.l - e.prevClose)))
+    float  atrPrev = na(e.atr) ? trRaw : e.atr
+    e.count += 1
+    c.num := e.count
+    int len = math.min(e.count, ATR_LEN)
+    e.atr       := na(e.atr) ? trRaw : (e.atr * (len - 1) + trRaw) / len
+    e.prevClose := c.c
+    e.bars.push(c)
+    if e.bars.size() > CANDLE_BUFFER
+        e.bars.shift()
+    removeUsedZones(e, c, atrPrev)
+    findGaps(e, c, atrPrev)
+    updateSwings(e)
+    if showObInput and showEarlyObInput
+        findEarlyBlock(e, atrPrev)
+    if e.isHighOn and c.c > e.swHigh
+        e.isHighOn := false
+        e.trend    := 1
+        confirmEarlyBlocks(e, true, e.swHighNum)
+        if showObInput
+            findBosBlock(e, true, e.swHighNum, atrPrev)
+    if e.isLowOn and c.c < e.swLow
+        e.isLowOn := false
+        e.trend   := -1
+        confirmEarlyBlocks(e, false, e.swLowNum)
+        if showObInput
+            findBosBlock(e, false, e.swLowNum, atrPrev)
+    e.count
+
+openTrial(Engine e, Zone z, ZoneStats st) =>
+    float entry  = z.isBull ? math.min(open, z.top) : math.max(open, z.bot)
+    float dist   = math.max(z.top - z.bot, nz(e.atr) * STAT_DIST)
+    float stop   = z.isBull ? entry - dist : entry + dist
+    float target = z.isBull ? entry + dist : entry - dist
+    float score  = scoreZone(e, z)
+    int   slot   = (e.src - 1) * 3 + (score >= 8.0 ? 2 : score >= 6.0 ? 1 : 0)
+    if z.isBull ? low <= stop : high >= stop
+        st.totals.set(slot, st.totals.get(slot) + 1)
+    else
+        st.trials.push(Trial.new(z.isBull, stop, target, slot))
+    slot
+
+// Touches are counted by panel candles, so the score is the same on every chart timeframe
+touchZones(Engine e, ZoneStats st) =>
+    if e.zones.size() > 0
+        for i = e.zones.size() - 1 to 0
+            Zone z     = e.zones.get(i)
+            bool isHit = z.isBull ? low <= z.top : high >= z.bot
+            if isHit and e.count - z.lastHit > 1
+                if z.touches == 0 and not z.isInverse
+                    openTrial(e, z, st)
+                z.touches += 1
+            if isHit
+                z.lastHit := e.count
+            if isHit and not z.isOb
+                float mid    = (z.top + z.bot) / 2
+                bool  isFull = z.isBull ? low <= z.bot : high >= z.top
+                bool  isHalf = z.isBull ? low <= mid : high >= mid
+                bool  isUsed = fvgMitigationInput == MIT_TOUCH ? true : fvgMitigationInput == MIT_HALF ? isHalf : fvgMitigationInput == MIT_FULL ? isFull : false
+                if isUsed
+                    e.usedZones += 1
+                    e.zones.remove(i)
+    e.zones.size()
+
+runEngine(Engine e, bool isNewCandle, int openTime, ZoneStats st) =>
+    e.usedZones := 0
+    if isNewCandle
+        if not na(e.live)
+            closeCandle(e)
+        e.live := Candle.new(open, high, low, close, 0, bar_index, openTime)
+    else if not na(e.live)
+        Candle v = e.live
+        v.h := math.max(v.h, high)
+        v.l := math.min(v.l, low)
+        v.c := close
+    touchZones(e, st)
+    e.usedZones
+
+// ── Panel moving average ──
+// Every type is linear in the last close: average = closed part + weight * close
+wmaWeight(int len) =>
+    2.0 / (len + 1)
+
+maWeight(string maType, int len) =>
+    int half = math.max(1, int(len / 2))
+    int root = math.max(1, int(math.sqrt(len)))
+    switch maType
+        MA_SMA => 1.0 / len
+        MA_RMA => 1.0 / len
+        MA_HMA => wmaWeight(root) * (2 * wmaWeight(half) - wmaWeight(len))
+        => 2.0 / (len + 1)
+
+// WMA of the last len - 1 values, scaled for one more value to come
+wmaPart(float src, int len) =>
+    float part = ta.wma(src, math.max(1, len - 1))
+    len == 1 ? 0.0 : part * (1 - wmaWeight(len))
+
+closedMaPart(string maType, simple int len) =>
+    int   half     = math.max(1, int(len / 2))
+    int   root     = math.max(1, int(math.sqrt(len)))
+    float weight   = maWeight(maType, len)
+    float emaPart  = ta.ema(close, len) * (1 - weight)
+    float rmaPart  = ta.rma(close, len) * (1 - weight)
+    float smaPart  = ta.sma(close, len - 1) * (1 - weight)
+    float fullPart = wmaPart(close, len)
+    float halfPart = wmaPart(close, half)
+    float hullRaw  = 2 * ta.wma(close, half) - ta.wma(close, len)
+    float rootPart = wmaPart(hullRaw, root)
+    float hmaPart  = rootPart + wmaWeight(root) * (2 * halfPart - fullPart)
+    float part     = switch maType
+        MA_SMA => smaPart
+        MA_WMA => fullPart
+        MA_RMA => rmaPart
+        MA_HMA => hmaPart
+        => emaPart
+    part[1]
+
+updateMa(Engine e, float closedPart, float weight) =>
+    if not na(e.live)
+        Candle v = e.live
+        v.ma := closedPart + close * weight
+    weight
+
+closeTrials(ZoneStats st) =>
+    if st.trials.size() > 0
+        for i = st.trials.size() - 1 to 0
+            Trial t      = st.trials.get(i)
+            bool  isLost = t.isBull ? low <= t.stop : high >= t.stop
+            bool  isWon  = t.isBull ? high >= t.target : low <= t.target
+            if isLost or isWon
+                st.totals.set(t.slot, st.totals.get(t.slot) + 1)
+                if isWon and not isLost
+                    st.wins.set(t.slot, st.wins.get(t.slot) + 1)
+                st.trials.remove(i)
+    st.trials.size()
+
+// ── Liquidity & key levels ──
+poolName(Pool p) =>
+    p.hits > 1 ? (p.isHigh ? "BSL EQH ×" : "SSL EQL ×") + str.tostring(p.hits) : p.name
+
+addPool(array<Pool> pools, float price, bool isHigh, float tol) =>
+    bool isMerged = false
+    if pools.size() > 0
+        for i = pools.size() - 1 to 0
+            Pool p = pools.get(i)
+            if p.isHigh == isHigh and p.state == 0 and na(p.pierceBar) and math.abs(p.price - price) <= tol
+                p.price  := isHigh ? math.max(p.price, price) : math.min(p.price, price)
+                p.hits   += 1
+                isMerged := true
+                break
+    if not isMerged
+        pools.push(Pool.new(price, isHigh, bar_index - pivotLenInput, isHigh ? "BSL" : "SSL"))
+        if pools.size() > POOL_CAP
+            pools.shift()
+    isMerged
+
+// Returns the new state when it changes on this bar, else 0
+updatePool(Pool p) =>
+    int event = 0
+    if p.state == 0
+        bool isBeyond = p.isHigh ? high > p.price : low < p.price
+        bool isHeld   = p.isHigh ? close > p.price : close < p.price
+        if na(p.pierceBar) and isBeyond
+            p.pierceBar := bar_index
+        if not na(p.pierceBar)
+            if not isHeld
+                event := 1
+            else if bar_index - p.pierceBar >= sweepBarsInput - 1
+                event := 2
+        if event > 0
+            p.state  := event
+            p.endBar := bar_index
+    event
+
+setKeyPair(array<Pool> keys, int slot, float hi, float lo, int bar, string prefix) =>
+    if not na(hi) and not na(lo)
+        keys.set(slot, Pool.new(hi, true, bar, prefix + "H"))
+        keys.set(slot + 1, Pool.new(lo, false, bar, prefix + "L"))
+    slot
+
+updateSession(array<Pool> keys, SessionRange s, bool isOn, int slot, string prefix) =>
+    if isOn
+        if not s.wasOn
+            s.hi  := high
+            s.lo  := low
+            s.bar := bar_index
+        else
+            s.hi := math.max(s.hi, high)
+            s.lo := math.min(s.lo, low)
+    else if s.wasOn
+        setKeyPair(keys, slot, s.hi, s.lo, s.bar, prefix)
+    s.wasOn := isOn
+    isOn
+
+nearestLevel(array<Pool> pools, array<Pool> keys, bool isHigh) =>
+    float res = na
+    if pools.size() > 0
+        for p in pools
+            if p.state == 0 and p.isHigh == isHigh and (isHigh ? p.price >= close : p.price <= close)
+                res := na(res) ? p.price : isHigh ? math.min(res, p.price) : math.max(res, p.price)
+    for i = 0 to KEY_SLOTS - 1
+        Pool p = keys.get(i)
+        if not na(p)
+            if p.state == 0 and p.isHigh == isHigh and (isHigh ? p.price >= close : p.price <= close)
+                res := na(res) ? p.price : isHigh ? math.min(res, p.price) : math.max(res, p.price)
+    res
+
+// ── SWP ──
+// Lows come with a minus sign, so one rule covers both sides
+scanSwpSide(float pivot, float extreme, float opposite, float o, float c, float sign, bool isByBar) =>
+    var float swing      = na
+    var int   swingBar   = na
+    var int   swingAt    = na
+    var float pull       = na
+    var int   pullAt     = na
+    var int   id         = na
+    var float level      = na
+    var int   levelBar   = na
+    var int   levelAt    = na
+    var float back       = na
+    var int   backAt     = na
+    var float markEdge   = na
+    var int   endAt      = na
+    var bool  isActive   = false
+    var bool  isLocked   = false
+    int prevTime = time[1]
+    int nowAt    = isByBar ? bar_index : time
+    int prevAt   = isByBar ? bar_index - 1 : prevTime
+    if not na(pivot)
+        swing    := pivot
+        swingBar := bar_index - 1
+        swingAt  := prevAt
+        pull     := na
+        pullAt   := na
+    if not na(swing) and extreme > swing and o < swing and c < swing
+        bool isDeep = not na(pull) and pull < swing
+        id       := nowAt
+        level    := swing
+        levelBar := swingBar
+        levelAt  := swingAt
+        back     := isDeep ? pull : swing
+        backAt   := isDeep ? pullAt : nowAt
+        markEdge := extreme
+        isActive := true
+        isLocked := false
+    if isActive and not isLocked
+        endAt := nowAt
+        if c < back
+            isLocked := true
+    if not na(level) and (bar_index - levelBar > SWP_LIFE or c > level)
+        isActive := false
+        if not isLocked
+            id := na
+    if na(pull) or opposite <= pull
+        pull   := opposite
+        pullAt := nowAt
+    [id, level * sign, levelAt, back * sign, backAt, markEdge * sign, endAt, isLocked ? 1 : 0]
+
+scanSwp(bool isByBar) =>
+    float pivotHigh = ta.pivothigh(high, swpLenInput, 1)
+    float pivotLow  = ta.pivotlow(low, swpLenInput, 1)
+    [hId, hLv, hLvAt, hBk, hBkAt, hEx, hEnd, hLock] = scanSwpSide(pivotHigh, high, low, open, close, 1.0, isByBar)
+    [lId, lLv, lLvAt, lBk, lBkAt, lEx, lEnd, lLock] = scanSwpSide(-pivotLow, -low, -high, -open, -close, -1.0, isByBar)
+    [hId, hLv, hLvAt, hBk, hBkAt, hEx, hEnd, hLock, lId, lLv, lLvAt, lBk, lBkAt, lEx, lEnd, lLock]
+
+// State after the previous (closed) candle
+scanSwpClosed() =>
+    [hId, hLv, hLvAt, hBk, hBkAt, hEx, hEnd, hLock, lId, lLv, lLvAt, lBk, lBkAt, lEx, lEnd, lLock] = scanSwp(false)
+    [hId[1], hLv[1], hLvAt[1], hBk[1], hBkAt[1], hEx[1], hEnd[1], hLock[1], lId[1], lLv[1], lLvAt[1], lBk[1], lBkAt[1], lEx[1], lEnd[1], lLock[1]]
+
+// Brings the list to the calculated state; a mark withdrawn by a forming candle is removed
+syncSwp(SwpBook b, SwpMark m) =>
+    if na(m.id)
+        b.last := na
+    else
+        if not na(b.last)
+            if b.last.isLocked and b.last.id < m.id
+                b.old.push(b.last)
+                if b.old.size() > SWP_KEEP
+                    b.old.shift()
+        while b.old.size() > 0 and (b.old.size() > 0 ? b.old.last().id >= m.id : false)
+            b.old.pop()
+        b.last := m
+    b.old.size()
+
+// True once per mark, after its candle is closed
+isSwpFired(SwpBook b, int openTime, int closeTime) =>
+    bool res = false
+    if barstate.isconfirmed and not na(b.last)
+        if b.last.id > b.sentId and (b.last.id < openTime or time_close >= closeTime)
+            res      := true
+            b.sentId := b.last.id
+    res
+
+// ── Panel candles ──
+// 0 = forming candle, 1 = last closed
+candleAt(Engine e, int i) =>
+    i == 0 ? e.live : e.bars.get(e.bars.size() - i)
+
+panelHigh(Engine e) =>
+    float res   = na(e.live) ? high : e.live.h
+    int   total = math.min(panelBarsInput - 1, e.bars.size())
+    if total > 0
+        for i = 1 to total
+            res := math.max(res, candleAt(e, i).h)
+    res
+
+panelLow(Engine e) =>
+    float res   = na(e.live) ? low : e.live.l
+    int   total = math.min(panelBarsInput - 1, e.bars.size())
+    if total > 0
+        for i = 1 to total
+            res := math.min(res, candleAt(e, i).l)
+    res
+
+// 1 = up, -1 = down, 0 = none
+reversalAt(Engine e, int i) =>
+    int res = 0
+    if i + math.max(revLenInput - 1, 2) <= e.bars.size() and (i > 0 or showPreviewInput)
+        Candle a  = candleAt(e, i)
+        Candle b  = candleAt(e, i + 1)
+        Candle c  = candleAt(e, i + 2)
+        float  hh = a.h
+        float  ll = a.l
+        if revLenInput > 1
+            for j = 1 to revLenInput - 1
+                Candle q = candleAt(e, i + j)
+                hh := math.max(hh, q.h)
+                ll := math.min(ll, q.l)
+        if b.c > c.c and a.c < b.c and (a.h == hh or b.h == hh)
+            res := -1
+        else if b.c < c.c and a.c > b.c and (a.l == ll or b.l == ll)
+            res := 1
+    res
+
+// ── Confluence ──
+nearbyLiquidity(array<Pool> pools, array<Pool> keys, bool isBull, float top, float bot, float tol) =>
+    string res = ""
+    if pools.size() > 0
+        for i = pools.size() - 1 to 0
+            Pool p = pools.get(i)
+            if p.state == 0 and p.isHigh != isBull and p.price >= bot - tol and p.price <= top + tol
+                res := isBull ? "SSL" : "BSL"
+                break
+    for i = 0 to KEY_SLOTS - 1
+        Pool p = keys.get(i)
+        if not na(p)
+            if p.state == 0 and p.isHigh != isBull and p.price >= bot - tol and p.price <= top + tol
+                res := p.name
+                break
+    res
+
+collectZones(Engine e, array<Zone> zones, array<float> scores) =>
+    if e.zones.size() > 0
+        for z in e.zones
+            if not z.isInverse
+                zones.push(z)
+                scores.push(scoreZone(e, z))
+    zones.size()
+
+pickConfluence(array<ConfZone> candidates, float tol) =>
+    array<ConfZone> res = array.new<ConfZone>()
+    while candidates.size() > 0 and res.size() < maxConfInput
+        int best = 0
+        for i = 0 to candidates.size() - 1
+            if candidates.get(i).score > candidates.get(best).score
+                best := i
+        ConfZone c      = candidates.remove(best)
+        bool     isFree = true
+        if res.size() > 0
+            for o in res
+                if math.min(o.top, c.top) + tol > math.max(o.bot, c.bot)
+                    isFree := false
+        if isFree
+            res.push(c)
+    res
+
+buildConfluence(Engine e1, Engine e2, bool isOn1, bool isOn2, array<Pool> pools, array<Pool> keys) =>
+    array<ConfZone> candidates = array.new<ConfZone>()
+    array<Zone>     zones      = array.new<Zone>()
+    array<float>    scores     = array.new<float>()
+    if isOn1
+        collectZones(e1, zones, scores)
+    if isOn2
+        collectZones(e2, zones, scores)
+    float tol    = nz(isOn1 ? e1.atr : e2.atr) * CONF_TOL
+    float viewHi = math.max(isOn1 ? panelHigh(e1) : high, isOn2 ? panelHigh(e2) : high)
+    float viewLo = math.min(isOn1 ? panelLow(e1) : low, isOn2 ? panelLow(e2) : low)
+    int   total  = zones.size()
+    if total > 0
+        for i = 0 to total - 1
+            Zone z       = zones.get(i)
+            bool isAlive = z.isBull ? close >= z.bot : close <= z.top
+            if scores.get(i) >= minScoreInput and isAlive and z.bot < viewHi and z.top > viewLo
+                float top     = z.top
+                float bot     = z.bot
+                float best    = scores.get(i)
+                int   left    = z.bar
+                bool  hasOb1  = z.src == 1 and z.isOb
+                bool  hasFvg1 = z.src == 1 and not z.isOb
+                bool  hasOb2  = z.src == 2 and z.isOb
+                bool  hasFvg2 = z.src == 2 and not z.isOb
+                for j = 0 to total - 1
+                    Zone q = zones.get(j)
+                    if j != i and q.isBull == z.isBull and scores.get(j) >= minScoreInput
+                        float hi = math.min(top, q.top)
+                        float lo = math.max(bot, q.bot)
+                        if hi > lo and hi - lo >= math.min(top - bot, q.top - q.bot) * MIN_OVERLAP
+                            top     := hi
+                            bot     := lo
+                            best    := math.max(best, scores.get(j))
+                            left    := math.max(left, q.bar)
+                            hasOb1  := hasOb1 or (q.src == 1 and q.isOb)
+                            hasFvg1 := hasFvg1 or (q.src == 1 and not q.isOb)
+                            hasOb2  := hasOb2 or (q.src == 2 and q.isOb)
+                            hasFvg2 := hasFvg2 or (q.src == 2 and not q.isOb)
+                bool   isBothTf = (hasOb1 or hasFvg1) and (hasOb2 or hasFvg2)
+                bool   isMixed  = (hasOb1 or hasOb2) and (hasFvg1 or hasFvg2)
+                string liq      = nearbyLiquidity(pools, keys, z.isBull, top, bot, tol)
+                int    factors  = (hasOb1 ? 1 : 0) + (hasFvg1 ? 1 : 0) + (hasOb2 ? 1 : 0) + (hasFvg2 ? 1 : 0) + (liq != "" ? 1 : 0)
+                bool   isHeld   = z.isBull ? close >= bot : close <= top
+                if isHeld and bot < viewHi and top > viewLo and (needBothInput ? isBothTf : factors >= 2)
+                    string tag = ""
+                    if hasOb2 or hasFvg2
+                        tag += tfName(tf2Input) + (hasOb2 ? " OB" : "") + (hasFvg2 ? " FVG" : "")
+                    if hasOb1 or hasFvg1
+                        tag += (tag == "" ? "" : " + ") + tfName(tf1Input) + (hasOb1 ? " OB" : "") + (hasFvg1 ? " FVG" : "")
+                    if liq != ""
+                        tag += " + " + liq
+                    float score = best * 0.6 + (isBothTf ? 2.0 : 0.0) + (isMixed ? 1.0 : 0.0) + (liq != "" ? 1.0 : 0.0)
+                    candidates.push(ConfZone.new(top, bot, z.isBull, score, left, tag))
+    pickConfluence(candidates, tol)
+
+// ── Canvas: objects are reused between updates ──
+putZoneBox(Canvas k, int x1, float y1, int x2, float y2, color bg, color border, string style, string txt, color txtColor, string valign, string fs) =>
+    if k.boxPos < k.boxes.size()
+        box b = k.boxes.get(k.boxPos)
+        box.set_lefttop(b, x1, y1)
+        box.set_rightbottom(b, x2, y2)
+        box.set_bgcolor(b, bg)
+        box.set_border_color(b, border)
+        box.set_border_style(b, style)
+        box.set_text(b, txt)
+        box.set_text_color(b, txtColor)
+        box.set_text_valign(b, valign)
+    else
+        k.boxes.push(box.new(x1, y1, x2, y2, bgcolor = bg, border_color = border, border_style = style, text = txt, text_size = fs, text_color = txtColor, text_halign = text.align_right, text_valign = valign))
+    k.boxPos += 1
+    k.boxPos
+
+putBox(Canvas k, int x1, float y1, int x2, float y2, color bg, color border, string fs) =>
+    putZoneBox(k, x1, y1, x2, y2, bg, border, line.style_solid, "", TEXT_MUTED, text.align_center, fs)
+
+putLine(Canvas k, int x1, float y1, int x2, float y2, color c, int w, string style) =>
+    if k.linePos < k.lines.size()
+        line l = k.lines.get(k.linePos)
+        line.set_xy1(l, x1, y1)
+        line.set_xy2(l, x2, y2)
+        line.set_color(l, c)
+        line.set_width(l, w)
+        line.set_style(l, style)
+    else
+        k.lines.push(line.new(x1, y1, x2, y2, color = c, width = w, style = style))
+    k.linePos += 1
+    k.linePos
+
+putText(Canvas k, int x, float y, string txt, color c, string style, string fs, string tip) =>
+    if k.labelPos < k.labels.size()
+        label l = k.labels.get(k.labelPos)
+        label.set_xy(l, x, y)
+        label.set_text(l, txt)
+        label.set_textcolor(l, c)
+        label.set_style(l, style)
+        label.set_size(l, fs)
+        label.set_tooltip(l, tip)
+    else
+        k.labels.push(label.new(x, y, txt, color = NO_COLOR, textcolor = c, style = style, size = fs, tooltip = tip))
+    k.labelPos += 1
+    k.labelPos
+
+finishCanvas(Canvas k) =>
+    while k.boxes.size() > k.boxPos
+        box.delete(k.boxes.pop())
+    while k.lines.size() > k.linePos
+        line.delete(k.lines.pop())
+    while k.labels.size() > k.labelPos
+        label.delete(k.labels.pop())
+    k.boxPos   := 0
+    k.linePos  := 0
+    k.labelPos := 0
+    0
+
+// ── Level rendering ──
+drawSwept(Canvas k, Pool p, color c, string fs) =>
+    color dimmed = color.new(c, 35)
+    putLine(k, math.max(p.bar, bar_index - DRAW_BACK, 0), p.price, p.endBar, p.price, dimmed, 1, line.style_dotted)
+    putText(k, p.endBar, p.price, "✕ " + poolName(p), readableColor(dimmed), p.isHigh ? label.style_label_down : label.style_label_up, fs, "Sweep: " + fmtPrice(p.price) + " was pierced and closed back")
+
+addLevelRow(array<LevelRow> rows, Pool p, string txt, color c, float tol) =>
+    bool isMerged = false
+    if rows.size() > 0
+        for q in rows
+            if q.isHigh == p.isHigh and math.abs(q.price - p.price) <= tol
+                q.txt    += " + " + txt
+                q.hits   := math.max(q.hits, p.hits)
+                isMerged := true
+                break
+    if not isMerged
+        rows.push(LevelRow.new(p.price, p.isHigh, p.bar, txt, c, p.hits, p.state))
+    isMerged
+
+drawLevelRows(Canvas k, array<LevelRow> rows, int endX, float gap, string fs) =>
+    int total = rows.size()
+    if total > 0
+        array<float> prices = array.new<float>()
+        for q in rows
+            prices.push(q.price)
+        array<int> ranks = prices.sort_indices(order.ascending)
+        float y = na
+        for i = 0 to total - 1
+            LevelRow q = rows.get(ranks.get(i))
+            y := na(y) ? q.price : math.max(q.price, y + gap)
+            putLine(k, math.max(q.bar, bar_index - DRAW_BACK, 0), q.price, endX, q.price, q.clr, math.min(q.hits, 3), q.state == 0 ? line.style_dashed : line.style_dotted)
+            putText(k, endX, y, q.txt + "  " + fmtPrice(q.price), readableColor(q.clr), label.style_label_left, fs, "")
+    total
+
+freeLabelY(array<float> used, float y, float gap) =>
+    float res     = y
+    int   guard   = 0
+    bool  isClash = true
+    while isClash and guard < 25
+        isClash := false
+        if used.size() > 0
+            for u in used
+                if math.abs(u - res) < gap * 0.99
+                    res     := u + gap
+                    isClash := true
+                    break
+        guard += 1
+    used.push(res)
+    res
+
+// ── SWP rendering ──
+// Candles that left the panel are pinned to its left edge
+panelX(array<int> times, array<int> xs, int t) =>
+    int i = times.indexof(t)
+    i >= 0 ? xs.get(i) : xs.min()
+
+drawSwp(Canvas k, SwpMark m, bool isTop, int markX, int levelX, int backX, int endX, string fs, bool hasReversal) =>
+    color c = isTop ? swpBearInput : swpBullInput
+    if showSwpLineInput
+        putLine(k, levelX, m.level, endX, m.level, c, 1, line.style_solid)
+    if showSwpBackInput
+        putLine(k, backX, m.back, endX, m.back, c, 1, line.style_dotted)
+    string txt = isTop ? (hasReversal ? "swp\n▾" : "swp\n|") : (hasReversal ? "▴\nswp" : "|\nswp")
+    string tip = "Swing " + fmtPrice(m.level) + "\nPullback " + fmtPrice(m.back) + (m.isLocked ? "\nLocked" : "\nNot locked yet, may be removed") + (hasReversal ? "\n+ swing reversal" : "")
+    putText(k, markX, m.extreme, txt, readableColor(c), isTop ? label.style_label_down : label.style_label_up, fs, tip)
+
+// Reversals shown inside an SWP label are cleared from the list
+drawPanelSwp(Canvas k, SwpBook b, bool isTop, array<int> times, array<int> xs, array<int> reversals, string fs) =>
+    float farEdge = na
+    for i = 0 to b.old.size()
+        SwpMark m = i < b.old.size() ? b.old.get(i) : b.last
+        if not na(m)
+            if times.includes(m.id)
+                int  x           = panelX(times, xs, m.id)
+                int  pos         = times.indexof(m.id)
+                bool hasReversal = reversals.get(pos) == (isTop ? -1 : 1)
+                if hasReversal
+                    reversals.set(pos, 0)
+                drawSwp(k, m, isTop, x, panelX(times, xs, m.levelAt), panelX(times, xs, m.backAt), math.max(x, panelX(times, xs, m.endAt)), fs, hasReversal)
+                farEdge := na(farEdge) ? m.extreme : isTop ? math.max(farEdge, m.extreme) : math.min(farEdge, m.extreme)
+    farEdge
+
+drawChartSwp(Canvas k, SwpBook b, bool isTop, string fs) =>
+    int limit = math.max(0, bar_index - DRAW_BACK)
+    for i = 0 to b.old.size()
+        SwpMark m = i < b.old.size() ? b.old.get(i) : b.last
+        if not na(m)
+            if m.id >= limit
+                drawSwp(k, m, isTop, m.id, math.max(limit, m.levelAt), math.max(limit, m.backAt), m.endAt, fs, false)
+    limit
+
+// ── Panel rendering ──
+drawZone(Canvas k, Engine e, Zone z, float score, int x1, int x2, int xRight, float edgeHi, float edgeLo, float gap, array<float> used, array<float> shown, string fs) =>
+    bool  isColored = zoneStyleInput == STYLE_COLOR
+    bool  isGray    = zoneStyleInput == STYLE_GRAY
+    color base      = z.isOb ? (z.isBull ? obBullInput : obBearInput) : z.isInverse ? (z.isBull ? ifvgBullInput : ifvgBearInput) : (z.isBull ? fvgBullInput : fvgBearInput)
+    color border    = z.isOb ? (isColored ? base : ZONE_OB_LINE) : isGray ? (z.isInverse ? ZONE_INV_LINE : ZONE_GRAY_LINE) : base
+    color bg        = z.isOb ? (isColored ? color.new(base, 93) : ZONE_OB_FILL) : isGray ? (z.isInverse ? ZONE_INV_FILL : ZONE_GRAY_FILL) : color.new(base, isColored ? 88 : 97)
+    color txtColor  = z.isOb ? (isColored ? readableColor(base) : ZONE_OB_TEXT) : isGray ? (z.isInverse ? ZONE_INV_TEXT : ZONE_GRAY_TEXT) : readableColor(base)
+    color midColor  = z.isOb or isGray ? border : ZONE_MIDLINE
+    string style    = z.isOb ? (z.isConfirmed ? line.style_solid : line.style_dashed) : z.isInverse and (isGray or isColored) ? line.style_dashed : line.style_dotted
+    string valign   = z.isOb or not (isGray or isColored) ? text.align_center : z.isInverse ? text.align_bottom : text.align_top
+    float top       = math.min(z.top, edgeHi)
+    float bot       = math.max(z.bot, edgeLo)
+    float mid       = (z.top + z.bot) / 2
+    float labelY    = (top + bot) / 2
+    bool  isClash   = false
+    if shown.size() > 0
+        for v in shown
+            if math.abs(v - labelY) < gap
+                isClash := true
+                break
+    if not isClash
+        shown.push(labelY)
+    string kind  = z.isOb ? (z.isConfirmed ? "OB+" : "OB") : z.isInverse ? "iFVG" : "FVG"
+    string marks = (z.isOb and z.isSweep ? " · sweep" : "") + (z.isOb and z.hasGap ? " · FVG" : "") + (showVMarkInput and z.hasV ? " · V" : "") + (z.touches > 0 ? " · ✓" : "")
+    putZoneBox(k, x1, top, xRight, bot, bg, border, style, showZoneTagsInput and not isClash ? kind + marks : "", txtColor, valign, fs)
+    if showMidlineInput and mid < edgeHi and mid > edgeLo
+        putLine(k, x1, mid, x2 + 1, mid, midColor, 1, line.style_dotted)
+    if showZoneInfoInput
+        string txt    = (z.isBull ? "▲ " : "▼ ") + (isClash or not showZoneTagsInput ? kind + " " : "") + str.tostring(score, "0.0") + "  " + fmtPrice(z.bot) + " - " + fmtPrice(z.top)
+        string origin = z.isOb ? (z.isConfirmed ? ", confirmed by BOS" : ", early: no BOS yet") : z.isInverse ? ", inverted imbalance" : ""
+        string tip    = (z.isBull ? "Demand" : "Supply") + origin + "\nImpulse: " + str.tostring(z.impulse, "0.0") + " ATR\nTouches: " + str.tostring(z.touches) + "\nAge: " + str.tostring(e.count - z.num) + " candles"
+        putText(k, xRight, freeLabelY(used, labelY, gap), txt, txtColor, label.style_label_left, fs, tip)
+    top
+
+drawMa(Canvas k, Engine e, int closedNum, int xEnd, int step, string tf, string maName, string fs) =>
+    if closedNum > 0 and not na(e.live)
+        for i = 1 to closedNum
+            float older = candleAt(e, i).ma
+            float newer = candleAt(e, i - 1).ma
+            if not na(older) and not na(newer)
+                putLine(k, xEnd - i * step, older, xEnd - (i - 1) * step, newer, i == 1 ? color.new(maColorInput, 45) : maColorInput, 2, line.style_solid)
+        float last = candleAt(e, 0).ma
+        if not na(last)
+            putText(k, xEnd + 1, last, maName, readableColor(maColorInput), label.style_label_left, fs, tfName(tf) + " " + maName + ": " + fmtPrice(last))
+    closedNum
+
+drawPanel(Canvas k, Engine e, string tf, int xStart, int step, float gap, SwpBook bookHigh, SwpBook bookLow, string maName, string fs) =>
+    int   xEnd      = xStart + (panelBarsInput - 1) * step
+    int   xRight    = xEnd + ZONE_EXTEND
+    int   halfWidth = math.max(1, int(step * 0.4))
+    float hi        = panelHigh(e)
+    float lo        = panelLow(e)
+    float pad       = (hi - lo) * PANEL_PAD
+    int   closedNum = math.min(panelBarsInput - 1, e.bars.size())
+    int   firstNum  = closedNum > 0 ? candleAt(e, closedNum).num : e.count + 1
+    array<float> used  = array.new<float>()
+    array<float> shown = array.new<float>()
+
+    // Passes: bullish and bearish OB / FVG, then bullish and bearish iFVG
+    for pass = 0 to 3
+        bool wantBull    = pass % 2 == 0
+        bool wantInverse = pass >= 2
+        array<int> taken = array.new<int>()
+        for r = 1 to (wantInverse ? maxIfvgInput : maxZonesInput)
+            int   best      = -1
+            float bestScore = -1.0
+            if e.zones.size() > 0
+                for i = 0 to e.zones.size() - 1
+                    Zone  z     = e.zones.get(i)
+                    float score = scoreZone(e, z)
+                    if z.isBull == wantBull and z.isInverse == wantInverse and score >= minScoreInput and score > bestScore and z.bot < hi and z.top > lo and not taken.includes(i)
+                        best      := i
+                        bestScore := score
+            if best >= 0
+                taken.push(best)
+                Zone z  = e.zones.get(best)
+                int  x1 = xStart + math.max(0, panelBarsInput - 1 - closedNum + (z.isInverse ? z.drawNum : z.num) - firstNum) * step - halfWidth
+                drawZone(k, e, z, bestScore, x1, xEnd, xRight, hi + pad, lo - pad, gap, used, shown, fs)
+
+    array<int> times     = array.new<int>()
+    array<int> xs        = array.new<int>()
+    array<int> reversals = array.new<int>()
+    for i = 0 to closedNum
+        Candle c = candleAt(e, i)
+        if not na(c)
+            int   x        = xEnd - i * step
+            int   reversal = reversalAt(e, i)
+            color body     = tintPanelInput and reversal != 0 ? (reversal > 0 ? tintUpInput : tintDownInput) : c.c >= c.o ? candleUpInput : candleDownInput
+            times.push(c.openTime)
+            xs.push(x)
+            reversals.push(showRevPanelInput ? reversal : 0)
+            putLine(k, x, c.h, x, c.l, body, 1, line.style_solid)
+            putBox(k, x - halfWidth, math.max(c.o, c.c), x + halfWidth, math.min(c.o, c.c), i == 0 ? color.new(body, 45) : body, body, fs)
+
+    if maName != ""
+        drawMa(k, e, closedNum, xEnd, step, tf, maName, fs)
+
+    float titleY = hi + pad
+    if showSwpPanelInput and times.size() > 0
+        float topEdge = drawPanelSwp(k, bookHigh, true, times, xs, reversals, fs)
+        drawPanelSwp(k, bookLow, false, times, xs, reversals, fs)
+        if not na(topEdge)
+            titleY := math.max(titleY, topEdge + 2.2 * gap)
+
+    if reversals.size() > 0
+        for i = 0 to reversals.size() - 1
+            int reversal = reversals.get(i)
+            if reversal != 0
+                Candle c  = candleAt(e, i)
+                bool isUp = reversal > 0
+                putText(k, xs.get(i), isUp ? c.l : c.h, isUp ? "▴" : "▾", isUp ? revUpInput : revDownInput, isUp ? label.style_label_up : label.style_label_down, size.tiny, "Swing reversal " + (isUp ? "up" : "down") + (i == 0 ? "\nThe candle is not closed, the mark may disappear" : ""))
+                if not isUp
+                    titleY := math.max(titleY, c.h + 1.4 * gap)
+
+    string arrow      = e.trend == 1 ? " ▲" : e.trend == -1 ? " ▼" : ""
+    string historyTag = closedNum < panelBarsInput - 1 ? "  (history " + str.tostring(closedNum + 1) + "/" + str.tostring(panelBarsInput) + ")" : ""
+    string stepTag    = step < candleStepInput ? "  (step " + str.tostring(step) + ")" : ""
+    color  titleColor = e.trend == 1 ? BULL_TEXT : e.trend == -1 ? BEAR_TEXT : TEXT_MUTED
+    putText(k, int((xStart + xEnd) / 2), titleY, syminfo.ticker + " · " + tfName(tf) + arrow + historyTag + stepTag, titleColor, label.style_label_down, size.normal, "Arrow = direction of the last break of structure (BOS) on this timeframe")
+    xEnd
+
+// ── Dashboard & alerts ──
+buildGauge(float value, float maxVal, int width) =>
+    string result = ""
+    int    filled = maxVal <= 0 ? 0 : math.round(math.min(width, math.max(0.0, value / maxVal * width)))
+    for i = 0 to width - 1
+        result += i < filled ? "▰" : "▱"
+    result
+
+dashRow(table tb, int r, string k, string v, color vc, string tip, string fs) =>
+    color rb = r % 2 == 0 ? TABLE_BG : TABLE_ROW_ALT
+    table.cell(tb, 0, r, k, text_color = TEXT_MUTED, text_size = fs, bgcolor = rb, text_halign = text.align_left, tooltip = tip)
+    table.cell(tb, 1, r, v, text_color = vc, text_size = fs, bgcolor = rb, text_halign = text.align_right)
+    r + 1
+
+dashDivider(table tb, int r, string txt, string fs) =>
+    table.cell(tb, 0, r, txt, text_color = TEXT_MUTED, bgcolor = TABLE_ROW_ALT, text_size = fs, text_halign = text.align_center)
+    table.merge_cells(tb, 0, r, 1, r)
+    r + 1
+
+trendWord(int dir) =>
+    dir == 1 ? "Bullish" : dir == -1 ? "Bearish" : "Neutral"
+
+trendTextColor(int dir) =>
+    dir == 1 ? BULL_TEXT : dir == -1 ? BEAR_TEXT : TEXT_MUTED
+
+jNum(float v) =>
+    na(v) ? "null" : str.tostring(v, format.mintick)
+
+jsonHead(string ev, string action, int side, int id) =>
+    '{"event":"' + ev + '","action":"' + action + '","side":"' + (side == 1 ? "long" : side == -1 ? "short" : "none") + '","id":' + (na(id) ? "null" : str.tostring(id)) + ',"ticker":"' + syminfo.tickerid + '","tf":"' + timeframe.period + '","time":' + str.tostring(time) + ',"price":' + jNum(close)
+
+// ══════════════════════════════════════════════════════════
+// 6. CALCULATIONS
+// ══════════════════════════════════════════════════════════
+// Drawings start up to DRAW_BACK bars back but are created on the last bar only
+max_bars_back(time, HISTORY_BARS)
+
+int    chartSec    = timeframe.in_seconds()
+int    WARMUP_BARS = math.max(MIN_WARMUP, revLenInput)
+bool   isWarmedUp  = bar_index >= WARMUP_BARS
+bool   isPanel1On  = showPanel1Input and isPanelTfValid(tf1Input)
+bool   isPanel2On  = showPanel2Input and isPanelTfValid(tf2Input)
+string tf1Request  = isPanel1On ? tf1Input : timeframe.period
+string tf2Request  = isPanel2On ? tf2Input : timeframe.period
+bool   isNewBar1   = timeframe.change(tf1Input)
+bool   isNewBar2   = timeframe.change(tf2Input)
+int    open1       = time(tf1Request)
+int    open2       = time(tf2Request)
+int    close1      = time_close(tf1Request)
+int    close2      = time_close(tf2Request)
+
+// ── Panel engines ──
+var Engine    engine1 = Engine.new(1, array.new<Candle>(), array.new<Zone>())
+var Engine    engine2 = Engine.new(2, array.new<Candle>(), array.new<Zone>())
+var ZoneStats stats   = ZoneStats.new(array.new<Trial>(), array.new<int>(6, 0), array.new<int>(6, 0))
+
+// Open checks first: on the entry bar the order of price moves is unknown
+closeTrials(stats)
+float maPart1 = request.security(syminfo.tickerid, tf1Request, closedMaPart(ma1TypeInput, ma1LenInput), barmerge.gaps_off, barmerge.lookahead_on)
+float maPart2 = request.security(syminfo.tickerid, tf2Request, closedMaPart(ma2TypeInput, ma2LenInput), barmerge.gaps_off, barmerge.lookahead_on)
+if isPanel1On
+    runEngine(engine1, isNewBar1, open1, stats)
+    updateMa(engine1, maPart1, maWeight(ma1TypeInput, ma1LenInput))
+if isPanel2On
+    runEngine(engine2, isNewBar2, open2, stats)
+    updateMa(engine2, maPart2, maWeight(ma2TypeInput, ma2LenInput))
+
+// ── Liquidity pools ──
+var array<Pool> pools = array.new<Pool>()
+var array<Pool> keys  = array.new<Pool>(KEY_SLOTS)
+
+float chartAtr  = nz(ta.atr(ATR_LEN), 0.0)
+float pivotHigh = ta.pivothigh(high, pivotLenInput, pivotLenInput)
+float pivotLow  = ta.pivotlow(low, pivotLenInput, pivotLenInput)
+
+if showLiqInput and barstate.isconfirmed
+    if not na(pivotHigh)
+        addPool(pools, pivotHigh, true, chartAtr * equalTolInput)
+    if not na(pivotLow)
+        addPool(pools, pivotLow, false, chartAtr * equalTolInput)
+
+// ── Key levels: previous closed day / week, last completed sessions ──
+[dayHigh, dayLow, dayTime]    = request.security(syminfo.tickerid, "D", [high[1], low[1], time], barmerge.gaps_off, barmerge.lookahead_on)
+[weekHigh, weekLow, weekTime] = request.security(syminfo.tickerid, "W", [high[1], low[1], time], barmerge.gaps_off, barmerge.lookahead_on)
+
+bool isNewDay  = not na(dayTime) and (na(dayTime[1]) or dayTime != dayTime[1])
+bool isNewWeek = not na(weekTime) and (na(weekTime[1]) or weekTime != weekTime[1])
+bool isAsia    = chartSec <= SEC_HOUR and not na(time(timeframe.period, asiaSessInput, sessTzInput))
+bool isLondon  = chartSec <= SEC_HOUR and not na(time(timeframe.period, londonSessInput, sessTzInput))
+
+var SessionRange asiaRange   = SessionRange.new()
+var SessionRange londonRange = SessionRange.new()
+
+if showDayInput and isNewDay and chartSec < SEC_DAY
+    setKeyPair(keys, 0, dayHigh, dayLow, bar_index, "PD")
+if showWeekInput and isNewWeek and chartSec < SEC_WEEK
+    setKeyPair(keys, 2, weekHigh, weekLow, bar_index, "PW")
+if showAsiaInput
+    updateSession(keys, asiaRange, isAsia, 4, "Asia ")
+if showLondonInput
+    updateSession(keys, londonRange, isLondon, 6, "London ")
+
+// ── SWP: a live state and the state after the last closed candle for each panel ──
+[cHId, cHLv, cHLvAt, cHBk, cHBkAt, cHEx, cHEnd, cHLock, cLId, cLLv, cLLvAt, cLBk, cLBkAt, cLEx, cLEnd, cLLock] = scanSwp(true)
+[v1HId, v1HLv, v1HLvAt, v1HBk, v1HBkAt, v1HEx, v1HEnd, v1HLock, v1LId, v1LLv, v1LLvAt, v1LBk, v1LBkAt, v1LEx, v1LEnd, v1LLock] = request.security(syminfo.tickerid, tf1Request, scanSwp(false), barmerge.gaps_off, barmerge.lookahead_off)
+[v2HId, v2HLv, v2HLvAt, v2HBk, v2HBkAt, v2HEx, v2HEnd, v2HLock, v2LId, v2LLv, v2LLvAt, v2LBk, v2LBkAt, v2LEx, v2LEnd, v2LLock] = request.security(syminfo.tickerid, tf2Request, scanSwp(false), barmerge.gaps_off, barmerge.lookahead_off)
+[s1HId, s1HLv, s1HLvAt, s1HBk, s1HBkAt, s1HEx, s1HEnd, s1HLock, s1LId, s1LLv, s1LLvAt, s1LBk, s1LBkAt, s1LEx, s1LEnd, s1LLock] = request.security(syminfo.tickerid, tf1Request, scanSwpClosed(), barmerge.gaps_off, barmerge.lookahead_on)
+[s2HId, s2HLv, s2HLvAt, s2HBk, s2HBkAt, s2HEx, s2HEnd, s2HLock, s2LId, s2LLv, s2LLvAt, s2LBk, s2LBkAt, s2LEx, s2LEnd, s2LLock] = request.security(syminfo.tickerid, tf2Request, scanSwpClosed(), barmerge.gaps_off, barmerge.lookahead_on)
+
+var SwpBook chartHighs  = SwpBook.new(array.new<SwpMark>())
+var SwpBook chartLows   = SwpBook.new(array.new<SwpMark>())
+var SwpBook panel1Highs = SwpBook.new(array.new<SwpMark>())
+var SwpBook panel1Lows  = SwpBook.new(array.new<SwpMark>())
+var SwpBook panel2Highs = SwpBook.new(array.new<SwpMark>())
+var SwpBook panel2Lows  = SwpBook.new(array.new<SwpMark>())
+
+// The live state is final on the confirmed bar that closes the panel candle
+bool isLive1 = showPreviewInput or (barstate.isconfirmed and time_close >= close1)
+bool isLive2 = showPreviewInput or (barstate.isconfirmed and time_close >= close2)
+
+if showSwpChartInput and (showPreviewInput or barstate.isconfirmed)
+    if showSwpBearInput
+        syncSwp(chartHighs, SwpMark.new(cHId, cHLv, cHLvAt, cHBk, cHBkAt, cHEx, cHEnd, cHLock == 1))
+    if showSwpBullInput
+        syncSwp(chartLows, SwpMark.new(cLId, cLLv, cLLvAt, cLBk, cLBkAt, cLEx, cLEnd, cLLock == 1))
+if showSwpPanelInput and isPanel1On
+    if showSwpBearInput
+        syncSwp(panel1Highs, isLive1 ? SwpMark.new(v1HId, v1HLv, v1HLvAt, v1HBk, v1HBkAt, v1HEx, v1HEnd, v1HLock == 1) : SwpMark.new(s1HId, s1HLv, s1HLvAt, s1HBk, s1HBkAt, s1HEx, s1HEnd, s1HLock == 1))
+    if showSwpBullInput
+        syncSwp(panel1Lows, isLive1 ? SwpMark.new(v1LId, v1LLv, v1LLvAt, v1LBk, v1LBkAt, v1LEx, v1LEnd, v1LLock == 1) : SwpMark.new(s1LId, s1LLv, s1LLvAt, s1LBk, s1LBkAt, s1LEx, s1LEnd, s1LLock == 1))
+if showSwpPanelInput and isPanel2On
+    if showSwpBearInput
+        syncSwp(panel2Highs, isLive2 ? SwpMark.new(v2HId, v2HLv, v2HLvAt, v2HBk, v2HBkAt, v2HEx, v2HEnd, v2HLock == 1) : SwpMark.new(s2HId, s2HLv, s2HLvAt, s2HBk, s2HBkAt, s2HEx, s2HEnd, s2HLock == 1))
+    if showSwpBullInput
+        syncSwp(panel2Lows, isLive2 ? SwpMark.new(v2LId, v2LLv, v2LLvAt, v2LBk, v2LBkAt, v2LEx, v2LEnd, v2LLock == 1) : SwpMark.new(s2LId, s2LLv, s2LLvAt, s2LBk, s2LBkAt, s2LEx, s2LEnd, s2LLock == 1))
+
+// ── Swing reversal on the chart ──
+float revHigh = ta.highest(high, revLenInput)
+float revLow  = ta.lowest(low, revLenInput)
+bool  isTop   = high == revHigh or high[1] == revHigh
+bool  isDip   = low == revLow or low[1] == revLow
+
+// ══════════════════════════════════════════════════════════
+// 8. SIGNAL LOGIC
+// ══════════════════════════════════════════════════════════
+bool canSignal = isWarmedUp and (showPreviewInput or barstate.isconfirmed)
+bool isRevDown = canSignal and close[1] > close[2] and close < close[1] and isTop
+bool isRevUp   = canSignal and close[1] < close[2] and close > close[1] and isDip
+
+// ── Sweeps of liquidity and key levels ──
+string sweptHighNames  = ""
+string sweptHighPrices = ""
+string sweptLowNames   = ""
+string sweptLowPrices  = ""
+
+if barstate.isconfirmed
+    if pools.size() > 0
+        for i = pools.size() - 1 to 0
+            Pool p     = pools.get(i)
+            int  event = updatePool(p)
+            if event == 1 and (p.hits > 1 ? alertSweepInput : alertSwingInput)
+                if p.isHigh
+                    sweptHighNames  := joinItem(sweptHighNames, poolName(p) + " " + fmtPrice(p.price))
+                    sweptHighPrices := joinItem(sweptHighPrices, jNum(p.price))
+                else
+                    sweptLowNames  := joinItem(sweptLowNames, poolName(p) + " " + fmtPrice(p.price))
+                    sweptLowPrices := joinItem(sweptLowPrices, jNum(p.price))
+            if p.state == 2 or bar_index - p.bar > liqLookbackInput
+                pools.remove(i)
+    for i = 0 to KEY_SLOTS - 1
+        Pool p = keys.get(i)
+        if not na(p)
+            if updatePool(p) == 1 and alertSweepInput
+                if p.isHigh
+                    sweptHighNames  := joinItem(sweptHighNames, p.name + " " + fmtPrice(p.price))
+                    sweptHighPrices := joinItem(sweptHighPrices, jNum(p.price))
+                else
+                    sweptLowNames  := joinItem(sweptLowNames, p.name + " " + fmtPrice(p.price))
+                    sweptLowPrices := joinItem(sweptLowPrices, jNum(p.price))
+
+// ── Confluence: entry is checked against zones known on the previous bar ──
+var array<ConfZone> confZones = array.new<ConfZone>()
+ConfZone enteredZone = na
+float    prevLow     = low[1]
+float    prevHigh    = high[1]
+if confZones.size() > 0
+    for c in confZones
+        bool isEntered = c.isBull ? (low <= c.top and prevLow > c.top) : (high >= c.bot and prevHigh < c.bot)
+        if isEntered and na(enteredZone)
+            enteredZone := c
+if barstate.islast
+    confZones := buildConfluence(engine1, engine2, isPanel1On, isPanel2On, pools, keys)
+
+// ── Panel events ──
+bool evSwpShort1  = isPanel1On and isSwpFired(panel1Highs, open1, close1)
+bool evSwpLong1   = isPanel1On and isSwpFired(panel1Lows, open1, close1)
+bool evSwpShort2  = isPanel2On and isSwpFired(panel2Highs, open2, close2)
+bool evSwpLong2   = isPanel2On and isSwpFired(panel2Lows, open2, close2)
+bool evZoneUsed1  = isPanel1On and engine1.usedZones > 0
+bool evZoneUsed2  = isPanel2On and engine2.usedZones > 0
+bool evConfluence = not na(enteredZone) and isWarmedUp and barstate.isconfirmed
+
+// ══════════════════════════════════════════════════════════
+// 10. PLOTS & VISUALS
+// ══════════════════════════════════════════════════════════
+var Canvas canvas = Canvas.new(array.new<box>(), array.new<line>(), array.new<label>())
+
+string lblFont = sizeFromString(labelFontSizeInput)
+
+if barstate.islast
+    int panelNum = (isPanel1On ? 1 : 0) + (isPanel2On ? 1 : 0)
+    int gapTotal = math.max(0, panelNum - 1) * panelGapInput
+    int step     = candleStepInput
+    if panelNum > 0
+        int room = DRAW_FORWARD - priceOffsetInput - gapTotal - SIDE_MARGIN - panelNum * ZONE_EXTEND
+        step := math.max(2, math.min(candleStepInput, int(room / (panelNum * (panelBarsInput - 1)))))
+    int   panelWidth = (panelBarsInput - 1) * step + ZONE_EXTEND
+    int   offset     = math.max(SIDE_MARGIN, math.min(priceOffsetInput, DRAW_FORWARD - SIDE_MARGIN - gapTotal - panelNum * panelWidth))
+    int   panel1X    = bar_index + offset
+    int   panel2X    = isPanel1On ? panel1X + panelWidth + panelGapInput : panel1X
+    float viewHi     = math.max(isPanel1On ? panelHigh(engine1) : high, isPanel2On ? panelHigh(engine2) : high)
+    float viewLo     = math.min(isPanel1On ? panelLow(engine1) : low, isPanel2On ? panelLow(engine2) : low)
+    if panelNum == 0
+        viewHi := high + 20 * chartAtr
+        viewLo := low - 20 * chartAtr
+    float labelGap = (viewHi - viewLo) * LABEL_STEP
+    float levelTol = labelGap * LEVEL_MERGE
+
+    // ── Confluence zones ──
+    if showConfInput and not hideChartInput and confZones.size() > 0
+        for c in confZones
+            color  zoneColor = c.isBull ? bullColorInput : bearColorInput
+            int    x1        = math.max(c.left, bar_index - confLengthInput, 0)
+            string confTip   = (c.isBull ? "Demand " : "Supply ") + fmtPrice(c.bot) + " - " + fmtPrice(c.top) + "\n0.6 × best zone strength, +2 both timeframes, +1 OB and FVG, +1 liquidity nearby"
+            putBox(canvas, x1, c.top, panel1X - 4, c.bot, color.new(zoneColor, 80), zoneColor, lblFont)
+            putText(canvas, x1, c.top, "★ " + str.tostring(c.score, "0.0") + "  " + c.tag, c.isBull ? BULL_TEXT : BEAR_TEXT, label.style_label_lower_left, lblFont, confTip)
+
+    // ── Key levels and liquidity pools ──
+    if not hideChartInput
+        array<LevelRow> rows = array.new<LevelRow>()
+        for i = 0 to KEY_SLOTS - 1
+            Pool p = keys.get(i)
+            if not na(p)
+                if p.price < viewHi and p.price > viewLo
+                    if p.state == 1 and bar_index - p.endBar < SWEPT_LIFE
+                        drawSwept(canvas, p, keyColorInput, lblFont)
+                    else if p.state == 0 or (p.state == 2 and showBrokenInput)
+                        addLevelRow(rows, p, p.name + (p.state == 2 ? " broken" : ""), p.state == 0 ? keyColorInput : color.new(keyColorInput, 50), levelTol)
+        if showLiqInput and pools.size() > 0
+            for side = 0 to 1
+                bool wantHigh = side == 0
+                array<int> taken = array.new<int>()
+                for r = 1 to maxLevelsInput
+                    int   best     = -1
+                    float bestDist = na
+                    for i = 0 to pools.size() - 1
+                        Pool  p    = pools.get(i)
+                        float dist = math.abs(p.price - close)
+                        if p.state == 0 and p.isHigh == wantHigh and (na(bestDist) or dist < bestDist) and p.price < viewHi and p.price > viewLo and not taken.includes(i)
+                            best     := i
+                            bestDist := dist
+                    if best >= 0
+                        taken.push(best)
+                        Pool p = pools.get(best)
+                        addLevelRow(rows, p, poolName(p), p.isHigh ? bslColorInput : sslColorInput, levelTol)
+            int sweptNum = 0
+            for i = pools.size() - 1 to 0
+                Pool p = pools.get(i)
+                if p.state == 1 and sweptNum < maxSweptInput and bar_index - p.endBar < SWEPT_LIFE
+                    drawSwept(canvas, p, p.isHigh ? bslColorInput : sslColorInput, lblFont)
+                    sweptNum += 1
+        drawLevelRows(canvas, rows, bar_index + LEVEL_END, labelGap, lblFont)
+
+    // ── Panels ──
+    if isPanel1On
+        drawPanel(canvas, engine1, tf1Input, panel1X, step, labelGap, panel1Highs, panel1Lows, showMa1Input ? ma1TypeInput + " " + str.tostring(ma1LenInput) : "", lblFont)
+    if isPanel2On
+        drawPanel(canvas, engine2, tf2Input, panel2X, step, labelGap, panel2Highs, panel2Lows, showMa2Input ? ma2TypeInput + " " + str.tostring(ma2LenInput) : "", lblFont)
+    if panelNum > 0
+        putLine(canvas, bar_index, close, (isPanel2On ? panel2X : panel1X) + panelWidth, close, LINE_SUBTLE, 1, line.style_dotted)
+    if showSwpChartInput and not hideChartInput
+        drawChartSwp(canvas, chartHighs, true, lblFont)
+        drawChartSwp(canvas, chartLows, false, lblFont)
+    finishCanvas(canvas)
+
+bool isTintOn = tintChartInput and not hideChartInput
+barcolor(isTintOn and isRevUp ? color.new(tintUpInput, 70) : isTintOn and isRevDown ? color.new(tintDownInput, 70) : na, title = "Reversal Candles")
+
+// ══════════════════════════════════════════════════════════
+// 11. LABELS & SHAPES
+// ══════════════════════════════════════════════════════════
+plotchar(showRevChartInput and not hideChartInput and isRevDown, "Reversal Down", "▾", location.abovebar, revDownInput, size = size.tiny)
+plotchar(showRevChartInput and not hideChartInput and isRevUp, "Reversal Up", "▴", location.belowbar, revUpInput, size = size.tiny)
+
+// ══════════════════════════════════════════════════════════
+// 13. DASHBOARD
+// ══════════════════════════════════════════════════════════
+dashPos = switch dashPosInput
+    "Top Left"     => position.top_left
+    "Top Right"    => position.top_right
+    "Bottom Left"  => position.bottom_left
+    "Bottom Right" => position.bottom_right
+    "Middle Right" => position.middle_right
+    => position.top_right
+
+var table dashTable = na
+
+if showDashInput and barstate.islast
+    string dashFontSize    = sizeFromString(dashFontSizeInput)
+    string dashFontSizeSub = sizeDownFromString(dashFontSizeInput)
+    int    marketRows      = showMarketSecInput ? 6 : 0
+    int    levelRows       = showLevelsSecInput ? 5 : 0
+    int    statsRows       = showStatsSecInput ? 7 : 0
+    if not na(dashTable)
+        table.delete(dashTable)
+    dashTable := table.new(dashPos, 2, 2 + marketRows + levelRows + statsRows, bgcolor = TABLE_BG, border_color = TABLE_BORDER, border_width = 1, frame_color = TABLE_BORDER, frame_width = 1)
+
+    // ── Header: both panel trends must agree ──
+    int   trend1   = isPanel1On ? engine1.trend : isPanel2On ? engine2.trend : 0
+    int   trend2   = isPanel2On ? engine2.trend : trend1
+    int   bias     = trend1 == trend2 ? trend1 : 0
+    color headerBg = bias == 1 ? HEADER_BG_BULL : bias == -1 ? HEADER_BG_BEAR : HEADER_BG
+    int   r        = 0
+    table.cell(dashTable, 0, r, "◆ " + INDICATOR_SHORT + " · " + trendWord(bias), text_color = HEADER_TEXT, bgcolor = headerBg, text_size = dashFontSize, text_halign = text.align_center)
+    table.merge_cells(dashTable, 0, r, 1, r)
+    r += 1
+
+    // ── Nearest confluence zones ──
+    ConfZone demand = na
+    ConfZone supply = na
+    int      inside = 0
+    if confZones.size() > 0
+        for c in confZones
+            if c.isBull and (na(demand) ? true : c.top > demand.top)
+                demand := c
+            if not c.isBull and (na(supply) ? true : c.bot < supply.bot)
+                supply := c
+            if close <= c.top and close >= c.bot
+                inside := c.isBull ? 1 : -1
+
+    if showMarketSecInput
+        string trendTip  = "Direction of the last break of structure on this panel. 'Off': the panel is hidden, or its timeframe is lower than the chart or not a multiple of it."
+        string signalStr = inside == 1 ? "In demand" : inside == -1 ? "In supply" : "Wait"
+        color  signalCol = inside == 1 ? BULL_TEXT : inside == -1 ? BEAR_TEXT : TEXT_MUTED
+        string scoreStr  = "—"
+        color  scoreCol  = TEXT_MUTED
+        if confZones.size() > 0
+            ConfZone top = confZones.first()
+            scoreStr := str.tostring(top.score, "0.0") + "  " + buildGauge(top.score, 10, 8)
+            scoreCol := top.isBull ? BULL_TEXT : BEAR_TEXT
+        r := dashDivider(dashTable, r, "— Market —", dashFontSizeSub)
+        r := dashRow(dashTable, r, "Trend " + tfName(tf1Input), isPanel1On ? trendWord(engine1.trend) : "Off", isPanel1On ? trendTextColor(engine1.trend) : TEXT_MUTED, trendTip, dashFontSize)
+        r := dashRow(dashTable, r, "Trend " + tfName(tf2Input), isPanel2On ? trendWord(engine2.trend) : "Off", isPanel2On ? trendTextColor(engine2.trend) : TEXT_MUTED, trendTip, dashFontSize)
+        r := dashRow(dashTable, r, "Timeframe", tfName(timeframe.period), TEXT_COLOR, "Chart timeframe.", dashFontSize)
+        r := dashRow(dashTable, r, "Signal", signalStr, signalCol, "Whether price is inside a confluence zone right now. This is a location, not an entry signal.", dashFontSize)
+        r := dashRow(dashTable, r, "Strength", scoreStr, scoreCol, "Score of the strongest confluence zone in view, 0-10. The color shows its side.", dashFontSize)
+
+    if showLevelsSecInput
+        r := dashDivider(dashTable, r, "— Levels —", dashFontSizeSub)
+        r := dashRow(dashTable, r, "Supply", na(supply) ? "—" : fmtPrice(supply.bot) + " - " + fmtPrice(supply.top), na(supply) ? TEXT_MUTED : BEAR_TEXT, "Nearest bearish confluence zone.", dashFontSize)
+        r := dashRow(dashTable, r, "Demand", na(demand) ? "—" : fmtPrice(demand.bot) + " - " + fmtPrice(demand.top), na(demand) ? TEXT_MUTED : BULL_TEXT, "Nearest bullish confluence zone.", dashFontSize)
+        r := dashRow(dashTable, r, "BSL", fmtLevel(nearestLevel(pools, keys, true), close), TEXT_COLOR, "Nearest untouched liquidity above price, pools and key levels, with the distance in %.", dashFontSize)
+        r := dashRow(dashTable, r, "SSL", fmtLevel(nearestLevel(pools, keys, false), close), TEXT_COLOR, "Nearest untouched liquidity below price, pools and key levels, with the distance in %.", dashFontSize)
+
+    if showStatsSecInput
+        r := dashDivider(dashTable, r, "— Zone Reaction · All-Time —", dashFontSizeSub)
+        for slot = 0 to 5
+            int    tested  = stats.totals.get(slot)
+            float  reacted = tested > 0 ? stats.wins.get(slot) * 100.0 / tested : 0.0
+            string band    = slot % 3 == 0 ? "< 6" : slot % 3 == 1 ? "6-8" : "≥ 8"
+            string statStr = tested > 0 ? str.tostring(reacted, "0") + "% (" + str.tostring(tested) + ")" : "—"
+            color  statCol = tested == 0 ? TEXT_MUTED : reacted >= 55.0 ? BULL_TEXT : reacted >= 40.0 ? NEUTRAL_TEXT : BEAR_TEXT
+            r := dashRow(dashTable, r, tfName(slot < 3 ? tf1Input : tf2Input) + " · " + band, statStr, statCol, "Share of zones with this strength that reacted by their own height before being passed through, and the number of zones tested (resets on chart reload). Random price movement gives about 45%.", dashFontSize)
+
+    table.cell(dashTable, 0, r, INDICATOR_SHORT + " · " + INDICATOR_VERSION, text_color = TEXT_MUTED, bgcolor = TABLE_BG, text_size = dashFontSizeSub, text_halign = text.align_center)
+    table.merge_cells(dashTable, 0, r, 1, r)
+
+// ── Notice: a panel cannot work on this chart timeframe ──
+var table noticeTable = table.new(position.top_center, 1, 1)
+
+bool isPanel1Off = showPanel1Input and not isPanel1On
+bool isPanel2Off = showPanel2Input and not isPanel2On
+if barstate.islast and (isPanel1Off or isPanel2Off)
+    string offNames = (isPanel1Off ? tfName(tf1Input) : "") + (isPanel1Off and isPanel2Off ? ", " : "") + (isPanel2Off ? tfName(tf2Input) : "")
+    table.cell(noticeTable, 0, 0, "Panel off: " + offNames + ". Its timeframe must be a multiple of the chart timeframe and not lower", text_color = HEADER_TEXT, bgcolor = HEADER_BG_BEAR, text_size = size.small)
+
+// ══════════════════════════════════════════════════════════
+// 14. WATERMARK
+// ══════════════════════════════════════════════════════════
+var table wmTable = table.new(position.bottom_center, 1, 1, bgcolor = NO_COLOR, border_color = NO_COLOR, border_width = 0, frame_color = NO_COLOR, frame_width = 0)
+if barstate.islast and showWatermarkInput
+    table.cell(wmTable, 0, 0, "WillyAlgoTrader", text_color = WM_COLOR, text_size = size.normal, text_halign = text.align_center, bgcolor = NO_COLOR)
+
+// ══════════════════════════════════════════════════════════
+// 15. ALERTS
+// ══════════════════════════════════════════════════════════
+string tick     = syminfo.tickerid
+string tfAlert  = timeframe.period
+string aPrice   = fmtPrice(close)
+string aTime    = str.format_time(time, "yyyy-MM-dd HH:mm", syminfo.timezone)
+string textTail = " | Price: " + aPrice + " | Time: " + aTime
+
+sendSwpAlert(SwpBook b, int side, string tf) =>
+    string jsonMsg = jsonHead("info", "none", side, na) + ',"name":"swp","swp_tf":"' + tf + '","level":' + jNum(b.last.level) + '}'
+    string textMsg = "🧹 SWP " + (side == 1 ? "LONG" : "SHORT") + " | " + tick + " | TF: " + tfName(tf) + " | Level: " + fmtPrice(b.last.level) + textTail
+    alert(webhookInput ? jsonMsg : textMsg, alert.freq_once_per_bar_close)
+    side
+
+// 1. Price entered a confluence zone
+if evConfluence
+    string jsonMsg = jsonHead("info", "none", enteredZone.isBull ? 1 : -1, na) + ',"name":"confluence_entry","score":' + str.tostring(enteredZone.score, "0.0") + ',"top":' + jNum(enteredZone.top) + ',"bottom":' + jNum(enteredZone.bot) + ',"zones":"' + enteredZone.tag + '"}'
+    string textMsg = (enteredZone.isBull ? "🎯 DEMAND ZONE | " : "🎯 SUPPLY ZONE | ") + tick + " | TF: " + tfAlert + " | Zone: " + fmtPrice(enteredZone.bot) + " - " + fmtPrice(enteredZone.top) + " | " + enteredZone.tag + " | Score: " + str.tostring(enteredZone.score, "0.0") + "/10" + textTail
+    alert(webhookInput ? jsonMsg : textMsg, alert.freq_once_per_bar_close)
+
+// 2. Sweeps
+if sweptHighNames != ""
+    string jsonMsg = jsonHead("info", "none", 0, na) + ',"name":"bsl_sweep","levels":[' + sweptHighPrices + ']}'
+    string textMsg = "🧹 BSL SWEEP | " + tick + " | TF: " + tfAlert + " | " + sweptHighNames + textTail
+    alert(webhookInput ? jsonMsg : textMsg, alert.freq_once_per_bar_close)
+if sweptLowNames != ""
+    string jsonMsg = jsonHead("info", "none", 0, na) + ',"name":"ssl_sweep","levels":[' + sweptLowPrices + ']}'
+    string textMsg = "🧹 SSL SWEEP | " + tick + " | TF: " + tfAlert + " | " + sweptLowNames + textTail
+    alert(webhookInput ? jsonMsg : textMsg, alert.freq_once_per_bar_close)
+
+// 3. Panel SWP
+if alertSwpInput and evSwpShort1
+    sendSwpAlert(panel1Highs, -1, tf1Input)
+if alertSwpInput and evSwpLong1
+    sendSwpAlert(panel1Lows, 1, tf1Input)
+if alertSwpInput and evSwpShort2
+    sendSwpAlert(panel2Highs, -1, tf2Input)
+if alertSwpInput and evSwpLong2
+    sendSwpAlert(panel2Lows, 1, tf2Input)
+
+// 4. Used zones
+if alertZoneInput and barstate.isconfirmed and (evZoneUsed1 or evZoneUsed2)
+    string usedTf  = (evZoneUsed1 ? tfName(tf1Input) : "") + (evZoneUsed1 and evZoneUsed2 ? ", " : "") + (evZoneUsed2 ? tfName(tf2Input) : "")
+    string jsonMsg = jsonHead("info", "none", 0, na) + ',"name":"zone_used","zone_tf":"' + usedTf + '"}'
+    string textMsg = "🧱 ZONE USED | " + tick + " | TF: " + usedTf + textTail
+    alert(webhookInput ? jsonMsg : textMsg, alert.freq_once_per_bar_close)

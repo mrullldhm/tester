@@ -1,6 +1,6 @@
 # ict_structure_engine (ICT Structure Engine v6.3.0, WillyAlgoTrader)
 
-Status: dropped, pending the owner's word (2027-01-01: no gain over random entries, and the Combine is out of reach by arithmetic)
+Status: dropped (2027-01-01, owner: no gain over random entries, and the Combine is out of reach by arithmetic)
 Source: `studies/ict_structure_engine/source.pine` (Pine line numbers below as L123). State and log:
 `studies/ict_structure_engine/SSOT.md`. Code (later): `strategies/ict_structure_engine.py`.
 

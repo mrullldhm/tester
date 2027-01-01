@@ -4,9 +4,9 @@ Task and order of work: `PROMPT.md`. Exact rules: `docs/strategies/ict_structure
 Codex's independent reading: `codex/step1_rules.md` (brief: `codex/STEP1_BRIEF.md`).
 
 ## 1. State and next action
-- 2027-01-01: steps 1 to 4 done. **Verdict: no edge seen, and any edge is too small to pay. Recommended: closed.** Step 5
+- 2027-01-01: steps 1 to 4 done. **Verdict: no edge seen, and any edge is too small to pay. CLOSED: dropped by the owner.** Step 5
   (backtest) and step 6 (confirm) are not allowed by the plan: steps 3 and 4 both failed. 2018 and later stay unused.
-- Next: nothing. The owner may close the study.
+- Next: nothing. Do not reopen on 2010-2017.
 - Never done: the owner's TradingView check of `charts/` (decision 10) and the owner's word on the `owner` swing reading. The
   result is for our port of the code.
 
@@ -147,6 +147,7 @@ step 3 (is the needed edge reachable at 1 CL?) and step 4 (does it beat matched 
 ## 11. Decision log
 | Date | What |
 |---|---|
+| 2027-01-01 | Owner: study closed, strategy dropped |
 | 2027-01-01 | Owner: step 4 for knowledge only. Trades matched, one look, both agents agree |
 | 2027-01-01 | Step 3: Codex first dropped all evening signals (read 15:10 as clock time; the spec was loose). It checked, agreed and fixed. Verdict was the same before and after |
 | 2027-01-01 | 44 rows had another cancel reason in Claude's port (Pine flips a broken block before the opposite-CHoCH check). Codex was right; fixed. No signal changed |
