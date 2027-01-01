@@ -1,8 +1,8 @@
 # twinframe_confluence (TwinFrame Confluence HTF v1.2.0, WillyAlgoTrader)
 
-Status: hypothesis (step 1, 2027-01-01). Nothing counted, nothing tested.
+Status: hypothesis (step 2, 2027-01-01: ported and counted, nothing tested).
 Source: `studies/twinframe_confluence/source.pine` (line numbers below as L123). State and log:
-`studies/twinframe_confluence/SSOT.md`. Code (later): `strategies/twinframe_confluence.py`.
+`studies/twinframe_confluence/SSOT.md`. Code: `strategies/twinframe_confluence.py`.
 
 ## Hypothesis
 A fast move on the 1h and on the 4h chart leaves a price area where buying was stronger than selling. Where both areas
@@ -80,7 +80,7 @@ So the result depends on list order, and the area can become very thin.
 Start: first bar of the data. No event in the first 50 bars; memory fills from bar 1.
 
 ## What we add (numbers = SSOT section 3)
-Owner: 1, 3 and 11 both ways = 8 versions. Stop, target, first touch and contract rule are recommended, not yet confirmed.
+Owner: 1, 3 and 11 both ways = 8 versions; all other rows confirmed 2027-01-01.
 - **Liquidity (11):** `liq` = as the script. `noliq` = the 1 point for liquidity is never given; nothing else changes.
 - **Order (3):** `all`, described here; `best` = only the allowed zone with the highest score gets an order.
   At each 5m close, a limit at the near edge of each listed zone, good for the next 5 minutes, then renewed from the new
@@ -96,6 +96,26 @@ Owner: 1, 3 and 11 both ways = 8 versions. Stop, target, first touch and contrac
 candle is newer than every earlier one of that side; only then it can be broken again or become a pool. Read at the same bar on which the script
 closes the candle. All other rules stay.
 
+## Port notes (fixed 2027-01-01, before the code)
+Shared by both agents, so that a difference means a wrong reading and not another choice.
+- **Bars.** 5m candles of `cltester.indicators.tf_candles`, no candle where no trade. 1h block = clock hour; 4h block = trading day plus
+  `sess_minute // 240`. The first, partial block of the data makes no candle; the next one is number 1. Day = `trading_day`, week = Monday to Friday
+  trading days; "previous" = the last one with bars.
+- **Numbers.** Prices in whole ticks. Every comparison with an ATR, a share or a score uses a tolerance of 1e-9. 5m ATR = Wilder 14, 0 until it exists.
+  Equal 5m swings: older may be equal, newer must be strictly beyond.
+- **Contract number** goes up by 1 at every change of `raw_symbol`. First searched candle of a zone: gap = first of the three; early block = oldest of
+  the up to 10 candles before its source; confirmed block = the older of the broken swing candle (or the oldest kept) and the source. A zone that stays when a
+  duplicate is refused keeps its own. A zone fits an order if the first minute of that candle has the order's contract number.
+- **Allowed zone** at the close of candle B (long): in the list built at B; low of B > top; every contributing zone whose top is the area's top has
+  0 touches; every contributing zone fits the contract of B's last minute. `best` = the allowed zone that comes first in the list.
+- **Order** from B works on the 1m bars after `avail` of B, up to and including `avail` of the next candle. Only bars of B's own trading day and contract, and
+  before 15:10 CT. Reached = 1m low <= limit.
+- **Entry** of a version = the first 1m bar that reaches one of its orders. Same side: the order nearer to price. Both sides in one
+  minute: both are listed with `both = 1`. Open trades are not looked at yet: that needs exits (step 4).
+- **Owner swings.** 1h and 4h: `swing_state` at the last 1m bar of the 5m candle that closes the block. 5m: at `avail` of the 5m candle. New swing = its
+  candle is newer than every one shown before on that side, at these reading points: it can be broken, and on 5m it becomes a pool (high first).
+  If an older swing is current again, it is the level again and keeps its broken mark. No swing: no level.
+
 ## Parameters and trial budget
 Script defaults only. **8 versions.** Step 4: these 8, plus the 4 `liq` versions without "both timeframes" and without the zone score: 16 runs,
 all counted. Limits in steps 4 and 5 must allow for 8 versions. No choosing the best one and reporting it alone.
@@ -104,4 +124,4 @@ all counted. Limits in steps 4 and 5 must allow for 8 versions. No choosing the 
 Step 3 and step 4 limits are frozen before their numbers. Gates of docs/PROTOCOL.md on top.
 
 ## Results
-None.
+None. Entry counts: `studies/twinframe_confluence/SSOT.md`, section 4a.

@@ -4,15 +4,16 @@ Task and order of work: `PROMPT.md`. Exact rules: `docs/strategies/twinframe_con
 Codex's independent reading: `codex/step1_rules.md`; debate: `codex/STEP1_DEBATE.md`, `codex/step1_reply.md`.
 
 ## 1. State and next action
-- 2027-01-01: step 1 (understand) done by both agents. No price data loaded, nothing counted, no result.
-- Owner answered 1, 3, 11, 12 (section 3). **Next: the owner's OK on the other rows and on starting step 2.** Then step 2: port by both agents, match, count, 10 charts that stop at the entry.
+- 2027-01-01: steps 1 and 2 done. Both ports give the same lists. Entries only: no profit or price path after an entry was looked at.
+- **Next: the owner's OK for step 3 (arithmetic).** Its limits and the minimum stop are fixed before its numbers.
+- Later: fix what a trade skipped because one is already open means for the counts (step 4, needs exits).
 
 ## 2. Rules of work
 Roles, data years, stop points and the "never" list: `PROMPT.md`. Each step adds to this file.
 
 ## 3. Owner decisions
-Owner 2027-01-01: **1 = both. 3 = both. 11 = both (with and without liquidity). 12 = cannot, no TradingView check.** Rows 2 and 4 to 10: both
-agents agree, the owner has not confirmed them yet.
+Owner 2027-01-01: **1 = both. 3 = both. 11 = both (with and without liquidity). 12 = cannot, no TradingView check.** Rows 2 and 4 to 10:
+both agents agree, confirmed by the owner ("Proceed").
 
 **8 versions** = swings (`script`, `owner`) x orders (`all`, `best`) x liquidity point (`liq`, `noliq`). Names: `script_all_liq` and so on.
 
@@ -46,12 +47,36 @@ Both agents, from the code. Nothing in it was plainly wrong except the first poi
 - A new overlapping zone resets the touches to 0.
 - A pierced level still counts as untouched for one bar.
 
+## 4a. Step 2: entries found (discovery 2010-06..2017, no results)
+| Version | Entries | A year | Height of the area, ticks: median / mean | 1 in 10 is under or at |
+|---|---|---|---|---|
+| `script_liq_all` | 1,045 | 138 | 18 / 24 | 5 |
+| `script_liq_best` | 752 | 99 | 18 / 25 | 5 |
+| `script_noliq_all` | 1,008 | 133 | 17 / 24 | 5 |
+| `script_noliq_best` | 688 | 91 | 18 / 25 | 5 |
+| `owner_liq_all` | 1,199 | 158 | 16 / 23 | 5 |
+| `owner_liq_best` | 820 | 108 | 17 / 23 | 5 |
+| `owner_noliq_all` | 1,083 | 143 | 16 / 23 | 5 |
+| `owner_noliq_best` | 689 | 91 | 17 / 24 | 6 |
+
+- Entries, not trades: one that comes while a trade is open still falls away.
+- Heights shrink: median 25 to 33 ticks in 2011, 10 to 13 in 2017. The stop is the height plus 1 tick, or the minimum from step 3.
+- The script's own event fires about 700 times a year; "first touch", the contract rule, the 15:10 CT cut and the day change leave about 1 in 5.
+- The contract rule blocks 18% of the listed areas, the first-touch rule about half.
+- 1,524 different entries in all; 395 are in all 8 versions. Long and short are even. Never both sides in one minute.
+- Matched: `run.py match`, 21,841 events and 7,284 entries, 0 missing, 0 different in price or score. Codex did not open Claude's files (its log was
+  checked). Look-ahead: both ports give the same rows when the data is cut. Six random entries checked on raw bars: prices right, both zones found in
+  five, in the sixth only the 1h one (the check looks for gaps and candles on the area's edges, so a wider 4h block can escape it).
+- This proves that two readings of the code agree, not that TradingView draws the same.
+- `charts/`: 10 per version, seed 20270101, end at the entry. Rebuild: `python -m studies.twinframe_confluence.run port`, then `charts`. Lists and
+  charts stay local (paid prices).
+
 ## 5. Beliefs
 | Belief | Status |
 |---|---|
 | A 1h and a 4h zone at the same price stop CL more often than a random entry of the same time, side and stop | untested |
 | Two timeframes are two independent reasons | doubtful: both are built from the same prices, one move often makes both zones |
-| Zones on 1h / 4h give stops large enough for the cost | untested, see section 4 |
+| Zones on 1h / 4h give stops large enough for the cost | open: median 16 to 18 ticks, about twice `ict_structure_engine` (7 to 8), but 1 in 10 is 5 or less. Step 3 |
 
 ## 6. What earlier studies already said
 | Study | Overlap | Result |
@@ -89,6 +114,7 @@ None yet.
 ## 11. Decision log
 | Date | What |
 |---|---|
+| 2027-01-01 | Step 2: the first full comparison of the ports matched in every entry. Claude then changed one owner-swing detail without need and got it wrong: about 2% of the owner entries no longer matched. Fixed, test added, full match again |
 | 2027-01-01 | Both readings compared: no conflict on a rule that changes an event. Codex's review of Claude's README found missing details (buffer, start-up, merge and touch clock, pool limits); added |
 | 2027-01-01 | First touch: Codex took Claude's rule, because its own gave a new try each time a 1h zone was swapped at the same price |
 | 2027-01-01 | Agents split on swings (1) and which order rests (3). Owner: test both of each, and with and without liquidity: 8 versions |

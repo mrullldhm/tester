@@ -46,3 +46,10 @@ studies/ict_structure_engine/codex/setups_codex.csv
 studies/ict_structure_engine/step4_trades.csv
 studies/ict_structure_engine/codex/step4_trades.csv
 studies/ict_structure_engine/codex/*.npz
+
+# TwinFrame confluence: event and entry lists and charts hold paid prices; rebuilt by studies/twinframe_confluence/run.py
+studies/twinframe_confluence/charts/
+studies/twinframe_confluence/*_claude.*
+studies/twinframe_confluence/codex/*_codex.csv
+studies/twinframe_confluence/codex/*.npz
+studies/twinframe_confluence/codex/*.parquet
