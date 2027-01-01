@@ -1,6 +1,6 @@
 # ict_structure_engine (ICT Structure Engine v6.3.0, WillyAlgoTrader)
 
-Status: hypothesis (step 3: arithmetic says it cannot pass the Combine; never backtested; waiting for the owner)
+Status: dropped, pending the owner's word (2027-01-01: no gain over random entries, and the Combine is out of reach by arithmetic)
 Source: `studies/ict_structure_engine/source.pine` (Pine line numbers below as L123). State and log:
 `studies/ict_structure_engine/SSOT.md`. Code (later): `strategies/ict_structure_engine.py`.
 
@@ -132,4 +132,5 @@ each limit in steps 4 and 5 must allow for two tries. No choosing the better one
 Step 4 and 5 limits are frozen before those steps. Gates from docs/PROTOCOL.md apply on top.
 
 ## Results
-None.
+No backtest after costs. Setup against matched random entries, 2010-06..2017, in-sample, before costs, 2 versions: -0.015 R for both
+(`studies/ict_structure_engine/SSOT.md`, section 4c).

@@ -4,7 +4,7 @@ Rules: docs/strategies/ict_structure_engine/README.md. Source: studies/ict_struc
 as L123). The Pine script is a state machine whose result depends on the order of work inside a bar, so `replay` walks
 the 5m candles one by one in that order. Prices are integer ticks; ATR is in ticks.
 
-The break-even stop is not built yet, so `manage` refuses to run: no backtest can show a wrong profit.
+`without` switches one condition off for step 4 (studies/ict_structure_engine/step4_spec.md, section 4).
 """
 
 from dataclasses import dataclass, field
@@ -153,9 +153,14 @@ def _trim(zones: list[Zone], d: int, most: int) -> None:
         zones.remove(z)
 
 
-def replay(df: pd.DataFrame, swings: str = "script") -> tuple[pd.DataFrame, pd.DataFrame]:
+CONDITIONS = ("sweep", "killzone", "displacement", "location")
+
+
+def replay(df: pd.DataFrame, swings: str = "script", without: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Walk every 5m candle. Returns (candles, armed setups). Setup columns: side, sweep, arm, end (candle positions),
     kind, top, btm (zone at arming, ticks), outcome, close, stop (ticks, signals only)."""
+    if without is not None and without not in CONDITIONS:
+        raise ValueError(f"without must be one of {CONDITIONS}, got {without!r}")
     cd = tf_candles(df, "5m")
     cd = cd[cd["avail"] < len(df)].reset_index(drop=True)
     n = len(cd)
@@ -179,7 +184,7 @@ def replay(df: pd.DataFrame, swings: str = "script") -> tuple[pd.DataFrame, pd.D
     ny = pd.DatetimeIndex(cd["ts"]).tz_convert("America/New_York")
     ny_min = np.asarray(ny.hour * 60 + ny.minute)
     inside = {k: (ny_min >= a) & (ny_min < b) for k, (a, b) in SESSIONS.items()}
-    killzone = np.logical_or.reduce(list(inside.values()))
+    killzone = np.logical_or.reduce(list(inside.values())) | (without == "killzone")
 
     # gap[d][i]: candle i completes a gap of direction d that is big enough (L755-757)
     gap = {1: np.zeros(n, dtype=bool), -1: np.zeros(n, dtype=bool)}
@@ -276,8 +281,8 @@ def replay(df: pd.DataFrame, swings: str = "script") -> tuple[pd.DataFrame, pd.D
         ch = {1: ev_ext == 2 or ev_int == 2, -1: ev_ext == -2 or ev_int == -2}
         arm = 0
         for d in (1, -1):
-            if (i >= WARMUP and killzone[i] and ch[d] and not ch[-d] and sweep[d] >= 0 and sweep[d] != used[d]
-                    and i - sweep[d] <= WINDOW):
+            swept = without == "sweep" or (sweep[d] >= 0 and sweep[d] != used[d] and i - sweep[d] <= WINDOW)
+            if i >= WARMUP and killzone[i] and ch[d] and not ch[-d] and swept:
                 arm = d
 
         # 5. order blocks (L890-940, L1428-1445)
@@ -333,7 +338,8 @@ def replay(df: pd.DataFrame, swings: str = "script") -> tuple[pd.DataFrame, pd.D
                 cur = None
             elif z.entered:
                 top, btm = feed.h4[0][i], feed.h4[1][i]
-                if top != NONE and btm != NONE and top > btm and d * (2 * c[i] - top - btm) < 0:
+                known = top != NONE and btm != NONE and top > btm
+                if without == "location" or (known and d * (2 * c[i] - top - btm) < 0):
                     a = atr14[i]
                     if d > 0:
                         stop = int(np.floor(min(l[i] - 0.25 * a, c[i] - 0.5 * a) + 1e-9))
@@ -350,9 +356,9 @@ def replay(df: pd.DataFrame, swings: str = "script") -> tuple[pd.DataFrame, pd.D
 
         # 8. arming (L1525-1554)
         if arm:
-            s = sweep[arm]
+            s = i - WINDOW if without == "sweep" else sweep[arm]
             zone = None
-            if gap[arm][min(s + 1, i):i + 1].any():
+            if without == "displacement" or gap[arm][min(s + 1, i):i + 1].any():
                 zone = next((z for z in fvgs[::-1] if z.dir == arm and not z.touched and z.born >= s), None)
                 if zone is None:
                     zone = next((z for z in obs[::-1] if z.dir == arm and not z.breaker and not z.touched
@@ -413,12 +419,31 @@ class Strategy(Base):
     PARAMS = {"swings": "script"}
 
     def manage(self, ctx) -> tuple[int, bool]:
-        raise NotImplementedError("break-even stop is not built: studies/ict_structure_engine/PROMPT.md, step 4")
+        """Stop to the signal close once a finished 5m slot has reached 1R; a slot that closes beyond the signal close
+        on the losing side ends the trade instead (L1624-1641)."""
+        m = ctx.m
+        if ctx.state.get("done") or self._slot[m] == self._slot[m - 1]:
+            return ctx.S, False
+        entry = self._entry[ctx.i]
+        seen = ctx.state.get("seen", ctx.j + 1)
+        ctx.state["seen"] = m
+        best = self._high[seen:m] if ctx.side > 0 else -self._low[seen:m]
+        if not len(best) or best.max() < ctx.to_side(entry) + self._risk[ctx.i]:
+            return ctx.S, False
+        ctx.state["done"] = True
+        if ctx.to_side(self._close[m - 1]) < ctx.to_side(entry):
+            return ctx.S, True
+        return max(ctx.S, int(ctx.to_side(entry))), False
 
     def signals(self, df: pd.DataFrame, p: dict) -> pd.DataFrame:
         cd, s = replay(df, p["swings"])
         s = s[(s["outcome"] == "signal") & ~s["roll"] & in_session(df, cd)[s["end"].to_numpy(int)]]
         entry, stop = s["close"].to_numpy(float), s["stop"].to_numpy(float)
+        at = cd["avail"].to_numpy()[s["end"].to_numpy(int)]
+        self._entry = dict(zip(at, entry.astype(int), strict=True))
+        self._risk = dict(zip(at, np.abs(entry - stop).astype(int), strict=True))
+        self._high, self._low, self._close = (to_ticks(df[k]) for k in ("high", "low", "close"))
+        self._slot = pd.DatetimeIndex(df["ts"]).as_unit("ns").asi8 // 300_000_000_000
         return pd.DataFrame({"side": s["side"].to_numpy(int), "limit": entry * TICK, "stop": stop * TICK,
                              "target": (entry + 3 * (entry - stop)) * TICK, "expire_min": 5},
-                            index=cd["avail"].to_numpy()[s["end"].to_numpy(int)])
+                            index=at)

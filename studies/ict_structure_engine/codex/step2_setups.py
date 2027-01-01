@@ -159,7 +159,7 @@ def gap_flags(h, l, c, atr):
     return result
 
 
-def replay(df, version):
+def replay(df, version, *, remove=None):
     bars = tf_candles(df, "5m")
     if bars.empty:
         return [], bars
@@ -302,7 +302,7 @@ def replay(df, version):
             elif entered:
                 upper, lower = bounds[i]
                 outcome = "location"
-                if upper > lower and side * (2 * close - upper - lower) < 0:
+                if remove == "location" or (upper > lower and side * (2 * close - upper - lower) < 0):
                     outcome = "signal"
                     wick = low if side == 1 else high
                     atr = risk_atr[i]
@@ -316,11 +316,14 @@ def replay(df, version):
                 row.update(end_ts=i, outcome=outcome)
                 waiting = None
 
-        if i < 50 or not kz or choch[0] == choch[1]:
+        if i < 50 or (not kz and remove != "killzone") or choch[0] == choch[1]:
             continue
         j = int(choch[1])
-        side, since = SIDES[j], sweep[j]
-        if i - since > 20 or since == spent[j] or last_gap[j] < min(i, since + 1):
+        side = SIDES[j]
+        since = i - 20 if remove == "sweep" else sweep[j]
+        if remove != "sweep" and (i - since > 20 or since == spent[j]):
+            continue
+        if remove != "displacement" and last_gap[j] < min(i, since + 1):
             continue
         zone = next((z for z in reversed(fvgs)
                      if z.side == side and not z.touched and z.born >= since), None)
@@ -330,7 +333,8 @@ def replay(df, version):
             if waiting is not None:
                 row.update(end_ts=i, outcome="replaced")
             waiting = zone
-            spent[j] = since
+            if remove != "sweep":
+                spent[j] = since
             row = dict(version=version, side=side, sweep_ts=since, arm_ts=i,
                        kind="OB" if zone is new_ob else "FVG", top=f"{zone.top:.4f}",
                        btm=f"{zone.btm:.4f}", end_ts=i, outcome="open", close="", stop="", roll=0)

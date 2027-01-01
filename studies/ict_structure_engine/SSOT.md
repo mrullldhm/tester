@@ -4,11 +4,11 @@ Task and order of work: `PROMPT.md`. Exact rules: `docs/strategies/ict_structure
 Codex's independent reading: `codex/step1_rules.md` (brief: `codex/STEP1_BRIEF.md`).
 
 ## 1. State and next action
-- 2027-01-01: steps 1 to 3 done. **Step 3 verdict, both agents: cannot work as a Combine plan at 1 CL, both swing versions.**
-  Both recommend stopping before step 4. Waiting for the owner.
-- No result or price path after an entry seen. So this does **not** say the setup has no edge; it says the edge it would
-  need is out of reach.
-- Still open: owner's TradingView check of `charts/` (decision 10), and the owner's word on the `owner` swing reading.
+- 2027-01-01: steps 1 to 4 done. **Verdict: no edge seen, and any edge is too small to pay. Recommended: closed.** Step 5
+  (backtest) and step 6 (confirm) are not allowed by the plan: steps 3 and 4 both failed. 2018 and later stay unused.
+- Next: nothing. The owner may close the study.
+- Never done: the owner's TradingView check of `charts/` (decision 10) and the owner's word on the `owner` swing reading. The
+  result is for our port of the code.
 
 ## 2. Rules of work
 Roles, data years, stop points and the "never" list: `PROMPT.md`. Each step adds to sections 4 to 8 here.
@@ -82,10 +82,33 @@ Extra, added after the verdict (`step3_size.py`): 2, 3 or 5 contracts need at be
 **Why:** the stop hangs on one 5m candle, so it is tiny and the fixed cost takes a quarter of it. Few trades with small wins
 make $3,000 slow. Stops shrank to about 5 ticks by 2017, so cost weighed about half of the stop then.
 
+## 4c. Step 4: the one look (discovery 2010-06..2017, before costs)
+Spec frozen first: `step4_spec.md`. Code: `step4.py`, `codex/step4.py`. All trades of all ten runs matched, except one unfilled
+holiday signal per version. Ruler passed (Claude / Codex): false alarms 4.8 / 4.8% `script`, 5.8 / 4.7% `owner`; planted +0.25R
+found 82 / 87% and 99 / 99%.
+
+| | `script` | `owner` |
+|---|---|---|
+| Filled trades | 441 of 460 | 755 of 793 |
+| Average of the setup | -0.09 R | -0.07 R |
+| Average of random partners (same hour, side, stop, volatility) | -0.07 R | -0.06 R |
+| **Setup minus random** | **-0.015 R**, range -0.155 to +0.125 | **-0.015 R**, range -0.130 to +0.099 |
+| Same by Codex, own partners | -0.020 R | -0.004 R |
+| Needed just to pay stress cost | +0.245 R | +0.266 R |
+| Verdict by the rule set before | **TOO SMALL TO PAY** | **TOO SMALL TO PAY** |
+| First stop / break-even / 3R target | 53 / 31 / 13% | 53 / 30 / 14% |
+
+Value of each condition (full minus what it kept out; needs 2.73 standard errors): none shown. Largest: displacement in `script`,
++0.34 R at 2.0 standard errors, from 54 trades; in `owner` the same condition gives 0.00 R from 1,669. Treat as luck.
+
+**Why it failed:** after sweep, break, gap and return, CL moves like it does at any other time of that hour. The chart pattern
+is real, its meaning is not. Random and setup trades are both slightly below zero because stop-first and the 15:10 exit cost a little.
+**Not proven:** an edge of up to about +0.1 R can hide here. It would not pay.
+
 ## 5. Beliefs
 | Belief | Status |
 |---|---|
-| The order sweep, break with a gap, first return, low in the 4h range predicts CL better than a random entry of the same time, side and stop | untested as a whole |
+| The order sweep, break with a gap, first return, low in the 4h range predicts CL better than a random entry of the same time, side and stop | **not supported**: no gain over random entries, both swing versions (step 4) |
 | Its single parts carry an edge on CL | mostly no, see section 6 |
 | The way out creates an edge by itself | false by arithmetic: fair coin and exact fills give 1/2 lose 1R, 1/3 get 0, 1/6 get 3R, average 0. The dashboard would show 50% wins |
 
@@ -103,7 +126,7 @@ make $3,000 slow. Stops shrank to about 5 ticks by 2017, so cost weighed about h
 **Really new here:** the full order, the wait for a first return after the break, and the 4h location. The parts are not new.
 
 ## 7. Trials
-0 versions run. Planned: 2 frozen versions (`script`, `owner`), each plus 4 with one condition removed (step 4).
+2 frozen versions (`script`, `owner`), each plus 4 with one condition removed: 10 runs, one look, 2027-01-01. No backtest after costs.
 
 ## 8. Traps for the port
 - 4h values reach a 5m bar only if the 4h bar closed before that 5m bar opened. `swing_state`/`avail` timing is one bar earlier.
@@ -116,12 +139,15 @@ By the entry the trade has waited for a reclaim, a break, a gap, a return and a 
 step 3 (is the needed edge reachable at 1 CL?) and step 4 (does it beat matched random entries?).
 
 ## 10. Dead ends
+- The setup itself, both swing versions, and each of its four conditions on these years (step 4). Do not look again at 2010-2017 with
+  other filters, sides or hours.
 - This plan at 1 to 5 CL with the script's default stop and targets: needed skill out of reach (step 3). A wider stop or other
   targets would be a new idea with its own budget, not a repair.
 
 ## 11. Decision log
 | Date | What |
 |---|---|
+| 2027-01-01 | Owner: step 4 for knowledge only. Trades matched, one look, both agents agree |
 | 2027-01-01 | Step 3: Codex first dropped all evening signals (read 15:10 as clock time; the spec was loose). It checked, agreed and fixed. Verdict was the same before and after |
 | 2027-01-01 | 44 rows had another cancel reason in Claude's port (Pine flips a broken block before the opposite-CHoCH check). Codex was right; fixed. No signal changed |
 | 2027-01-01 | Owner: test both swing versions. Doubles the trials; limits must allow for two |

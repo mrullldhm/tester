@@ -8,3 +8,5 @@ utc,run,from,to,note
 2027-01-01T02:14:43+00:00,step3,2010-06-01,2018-01-01,"arithmetic, no price after a signal"
 2027-01-01T02:15:39+00:00,step3,2010-06-01,2018-01-01,"arithmetic, no price after a signal"
 2027-01-01T02:21:53+00:00,step3_size,2010-06-01,2018-01-01,"extra after the verdict: 1, 2, 3, 5 contracts, stress cost"
+2027-01-01T02:34:00+00:00,step4 trades,2010-06-01,2018-01-01,ruler test; no result shown
+2027-01-01T02:39:11+00:00,step4 look,2010-06-01,2018-01-01,the one look

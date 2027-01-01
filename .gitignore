@@ -43,3 +43,6 @@ research/mathlab/codex/*/*.parquet
 studies/ict_structure_engine/charts/
 studies/ict_structure_engine/setups_claude.csv
 studies/ict_structure_engine/codex/setups_codex.csv
+studies/ict_structure_engine/step4_trades.csv
+studies/ict_structure_engine/codex/step4_trades.csv
+studies/ict_structure_engine/codex/*.npz
