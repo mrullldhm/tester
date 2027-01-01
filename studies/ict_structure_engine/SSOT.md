@@ -4,10 +4,11 @@ Task and order of work: `PROMPT.md`. Exact rules: `docs/strategies/ict_structure
 Codex's independent reading: `codex/step1_rules.md` (brief: `codex/STEP1_BRIEF.md`).
 
 ## 1. State and next action
-- 2027-01-01: step 1 done and committed. Step 2 done: both ports match on every setup and signal. **Waiting for
-  the owner's chart check.**
-- No result or price path after an entry seen.
-- Next: owner compares `charts/` with TradingView (decision 10) and confirms the reading of the `owner` version. Then step 3.
+- 2027-01-01: steps 1 to 3 done. **Step 3 verdict, both agents: cannot work as a Combine plan at 1 CL, both swing versions.**
+  Both recommend stopping before step 4. Waiting for the owner.
+- No result or price path after an entry seen. So this does **not** say the setup has no edge; it says the edge it would
+  need is out of reach.
+- Still open: owner's TradingView check of `charts/` (decision 10), and the owner's word on the `owner` swing reading.
 
 ## 2. Rules of work
 Roles, data years, stop points and the "never" list: `PROMPT.md`. Each step adds to sections 4 to 8 here.
@@ -58,6 +59,29 @@ Both agents, from the code:
 - `charts/`: 10 per version, seed 20270101, end at the entry. Rebuild: `python -m studies.ict_structure_engine.run
   setups`, then `charts`. Charts and lists stay local (paid prices).
 
+## 4b. Step 3: arithmetic
+Spec fixed before the numbers: `step3_spec.md`. Code: `step3.py`, `codex/step3.py`; same signals, same needed values.
+
+| Stress cost $24.04, 1 CL | `script` | `owner` |
+|---|---|---|
+| Usable signals | 460, 61 a year | 793, 105 a year |
+| Stop, mean / median | 9.8 / 8 ticks | 9.0 / 7 ticks |
+| Mean stop in 2011 and in 2017 | 13.2, 5.0 | 13.2, 5.3 |
+| Cost as share of the average stop | 25% | 27% |
+| Skill to break even | 0.16 | 0.19 |
+| Skill to pass half, at any price | 0.21 ($2,266 a pass) | 0.24 ($1,451 a pass) |
+| **Skill to pass half at $500 a pass or less** | **0.50** | **0.41** |
+| The same in money | $102 gross a trade | $72 gross a trade |
+
+Skill = average gross move / typical move. Measured on CL before: average 0.02, best 0.12 (+/- 0.07). Limit set in advance: above
+0.30 cannot work. Fee only, no slippage: 0.41 and 0.31, also above. Measured in dollars as D01 does, values are about 20% lower
+(Codex): stress stays above 0.30, the fee-only `owner` case falls to about 0.25.
+
+Extra, added after the verdict (`step3_size.py`): 2, 3 or 5 contracts need at best 0.33 and 0.31. Size is not the way out.
+
+**Why:** the stop hangs on one 5m candle, so it is tiny and the fixed cost takes a quarter of it. Few trades with small wins
+make $3,000 slow. Stops shrank to about 5 ticks by 2017, so cost weighed about half of the stop then.
+
 ## 5. Beliefs
 | Belief | Status |
 |---|---|
@@ -92,11 +116,13 @@ By the entry the trade has waited for a reclaim, a break, a gap, a return and a 
 step 3 (is the needed edge reachable at 1 CL?) and step 4 (does it beat matched random entries?).
 
 ## 10. Dead ends
-None yet.
+- This plan at 1 to 5 CL with the script's default stop and targets: needed skill out of reach (step 3). A wider stop or other
+  targets would be a new idea with its own budget, not a repair.
 
 ## 11. Decision log
 | Date | What |
 |---|---|
+| 2027-01-01 | Step 3: Codex first dropped all evening signals (read 15:10 as clock time; the spec was loose). It checked, agreed and fixed. Verdict was the same before and after |
 | 2027-01-01 | 44 rows had another cancel reason in Claude's port (Pine flips a broken block before the opposite-CHoCH check). Codex was right; fixed. No signal changed |
 | 2027-01-01 | Owner: test both swing versions. Doubles the trials; limits must allow for two |
 | 2027-01-01 | Both readings compared: no conflict that changes a signal. Taken from Codex: tie rule, age of flipped order blocks, exact return test. Missed by Codex: TradingView history limit, `purple_pa`. Missed by Claude at first: `purple_levels` as close overlap |

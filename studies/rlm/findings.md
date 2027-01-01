@@ -1,5 +1,9 @@
 # RLM (Reaction Level Matrix, WillyAlgoTrader) on CL: findings
 
+**Final, 2027-01-01: dropped.** The frozen all-hours lead failed its single 2022-2024 run: PF 0.627 touch, 0.599 strict,
+0/3 years, pass rate 10.8%. Everything below is the 2010-2021 study on the older swing code. Details:
+`docs/strategies/rlm/README.md`, section "Check-years freeze 2022-2024".
+
 2026-11-20, Claude + Codex. Dev only (2010-06..2021), **in-sample, best of 13,824** (13,882 with the session
 windows) unless noted. Validation and holdout not loaded. Spec: `docs/strategies/rlm/README.md`.
 
@@ -103,5 +107,4 @@ $2,000 MLL.
 ## Status / verdict
 - Screen: 4 pass. Strict fills: hold. Random-date null: pass. **Family-wise check: p = 0.086** (not below 0.05).
 - Session test: ct 02-10 window PF 1.52, pass 73% (strict 1.46 / 70%); the effect follows the exchange candle.
-- Owner decision pending: one 2022-2024 check-years run on the lead and/or the ct 02-10 window, declared before
-  running. Holdout untouched.
+- 2022-2024 run once on the lead (2027-01-01): failed, dropped. The ct 02-10 window was not run. Holdout untouched.

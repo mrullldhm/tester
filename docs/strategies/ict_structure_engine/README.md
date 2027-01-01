@@ -1,6 +1,6 @@
 # ict_structure_engine (ICT Structure Engine v6.3.0, WillyAlgoTrader)
 
-Status: hypothesis (step 2: port and count; no result looked at)
+Status: hypothesis (step 3: arithmetic says it cannot pass the Combine; never backtested; waiting for the owner)
 Source: `studies/ict_structure_engine/source.pine` (Pine line numbers below as L123). State and log:
 `studies/ict_structure_engine/SSOT.md`. Code (later): `strategies/ict_structure_engine.py`.
 
